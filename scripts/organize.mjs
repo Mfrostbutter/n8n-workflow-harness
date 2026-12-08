@@ -334,6 +334,16 @@ export function placement(wf) {
 export const SETTINGS_KEYS = ['executionOrder', 'timezone', 'saveDataErrorExecution', 'saveDataSuccessExecution',
   'saveManualExecutions', 'saveExecutionProgress', 'errorWorkflow', 'executionTimeout', 'callerPolicy', 'callerIds'];
 
+/** Stops a deploy before its first write when the instance has no folders and
+ *  N8N_PLACEMENT_FOLDERS is not skip. */
+export async function requireFolders(t, wf) {
+  const { project: projectName, folder: folderPath } = placement(wf);
+  const project = await resolveProject(t, projectName);
+  if ((await folders(t, project.id)) !== null || folderMode() === NO_FOLDERS) return;
+  const status = instanceCache(t.url).foldersStatus ?? '404';
+  fail(`folders: ${t.url} has no folder support (HTTP ${status} on the folders API: community edition or unlicensed), and the placement rule asks for folder "${folderPath}". Nothing was written. Fix one of: register the instance (Settings > Usage and plan, free community key), or set N8N_PLACEMENT_FOLDERS=skip in .env to place with tags only.`, 1);
+}
+
 /** Puts a live workflow where its JSON says: project (transfer), folder (PUT with
  *  parentFolderId), tags. `body` is an update body a deploy already built; without
  *  it the live record is read back and re-sent unchanged. Returns a report. */

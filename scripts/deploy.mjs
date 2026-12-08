@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { request, apiAll, fail, ExitSignal, normalize, describeDiff } from './lib.mjs';
-import { writeTarget, placeWorkflow, formatReport, placement, SETTINGS_KEYS } from './organize.mjs';
+import { writeTarget, placeWorkflow, requireFolders, formatReport, placement, SETTINGS_KEYS } from './organize.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const errText = (r) => r.error ?? r.body?.message ?? (r.body ? JSON.stringify(r.body).slice(0, 300) : '');
@@ -76,6 +76,7 @@ async function main(argv) {
   gate('validate', 'validate.mjs', [file]);
   gate('lint', 'lint-workflow.mjs', [file, '--require-tags', '--require-placement', ...allowHosts.flatMap((h) => ['--allow-host', h])]);
 
+  await requireFolders(t, wf); // before any write
   const live = await findLive(t, wf);
   const body = updateBody(wf);
   console.log(`  ${live ? `update   ${live.id} "${live.name}"` : `create   "${wf.name}" (no live workflow has this name)`}`);
