@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,7 +12,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const VALIDATE = join(ROOT, 'scripts', 'validate.mjs');
 
 // pathToFileURL, not a bare path: a Windows absolute path is not a valid ESM specifier.
-const { normalize, slugify, sortKeys } = await import(pathToFileURL(join(ROOT, 'scripts', 'lib.mjs')).href);
+const { normalize, slugify, sortKeys, isWorkflowFile } = await import(pathToFileURL(join(ROOT, 'scripts', 'lib.mjs')).href);
 
 let tmp;
 test.before(() => { tmp = mkdtempSync(join(tmpdir(), 'harness-test-')); });
@@ -387,3 +387,22 @@ test('textconv falls back to raw text on a broken file', () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /not json/);
 });
+
+// ---------------------------------------------------------------- sidecars
+
+test('isWorkflowFile skips canvas and policy sidecars', () => {
+  assert.equal(isWorkflowFile('order-intake.json'), true);
+  assert.equal(isWorkflowFile('order-intake.zones.json'), false);
+  assert.equal(isWorkflowFile('order-intake.policy.json'), false);
+  assert.equal(isWorkflowFile('notes.md'), false);
+});
+
+test('lint-workflow on a directory ignores a .zones.json sidecar', () => {
+  const dir = join(tmp, 'wf-dir');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'good.json'), JSON.stringify({ ...goodWorkflow, tags: ['t'], project: 'personal', folder: 'f' }));
+  writeFileSync(join(dir, 'good.zones.json'), JSON.stringify({ gutter: 16, zones: [] }));
+  const out = execFileSync(process.execPath, [join(ROOT, 'scripts', 'lint-workflow.mjs'), dir, '--require-tags', '--require-placement'], { encoding: 'utf8' });
+  assert.doesNotMatch(out, /zones/);
+});
+

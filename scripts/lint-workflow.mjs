@@ -12,6 +12,9 @@
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** True for a workflow JSON file; false for sidecars such as <workflow>.zones.json. */
+const isWorkflowFile = (name) => name.endsWith('.json') && !/\.(zones|map|policy)\.json$/.test(name);
+
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
 const allowHosts = [];
@@ -23,7 +26,7 @@ for (let i = 0; i < args.length; i++) {
   if (a.startsWith('--')) continue;
   if (!existsSync(a)) { console.error(`no such file: ${a}`); process.exit(2); }
   if (statSync(a).isDirectory()) {
-    for (const f of readdirSync(a).sort()) if (f.endsWith('.json')) files.push(join(a, f));
+    for (const f of readdirSync(a).sort()) if (isWorkflowFile(f)) files.push(join(a, f));
   } else files.push(a);
 }
 if (!files.length) { console.error('usage: lint-workflow.mjs <file.json | dir> [...] [--strict] [--json]'); process.exit(2); }

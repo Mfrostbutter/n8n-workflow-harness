@@ -60,6 +60,7 @@ jobs:
           found=0
           for f in workflows/*/*.json; do
             [ -e "$f" ] || continue
+            case "$f" in *.zones.json|*.map.json|*.policy.json) continue ;; esac
             found=1
             node scripts/validate.mjs "$f"
           done
@@ -75,6 +76,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
           for f in $(git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- 'workflows/*/*.json'); do
+            case "$f" in *.zones.json|*.map.json|*.policy.json) continue ;; esac
             [ -e "$f" ] || { echo "removed: $f"; continue; }
             git show "origin/${{ github.base_ref }}:$f" > /tmp/base.json 2>/dev/null || { echo "new: $f"; continue; }
             echo "== $f"; node scripts/wf-diff.mjs /tmp/base.json "$f" || true
@@ -92,4 +94,9 @@ jobs:
         with:
           node-version: '22'
       - name: Repo versus dev instance
-        run: node scripts/drift-check.mjs dev
+        run: |
+          if [ -z "$N8N_API_URL_DEV" ] || [ -z "$N8N_API_KEY_DEV" ]; then
+            echo "::notice::drift skipped: set the N8N_API_URL_DEV and N8N_API_KEY_DEV repository secrets to compare against the dev instance"
+            exit 0
+          fi
+          node scripts/drift-check.mjs dev
