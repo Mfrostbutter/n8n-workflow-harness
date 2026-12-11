@@ -45,6 +45,7 @@ before(async () => {
       let m;
       if (p === '/projects') return list([{ id: 'projMe', name: 'Me', type: 'personal' }]);
       if ((m = p.match(/^\/projects\/([^/]+)\/folders$/))) {
+        if (state.noFolders) return send(403, { message: 'Your license does not allow for feat:folders.' });
         if (req.method === 'POST') { const f = { id: `f${state.folders.length + 1}`, name: body.name, parentFolderId: body.parentFolderId ?? null }; state.folders.push(f); return send(201, f); }
         return send(200, { count: state.folders.length, data: state.folders });
       }
@@ -145,6 +146,20 @@ test('updates by id when the file carries one, and by name when it does not', as
   assert.match(byId.out, /update {3}wf9/);
   assert.equal(state.workflows[0].name, 'Order intake');
   assert.ok(!calls.includes('POST /workflows'), calls.join('\n'));
+});
+
+test('an instance without folders stops before the create; N8N_PLACEMENT_FOLDERS=skip deploys with tags only', async () => {
+  state.noFolders = true;
+  const f = writeWf(WF());
+  let r = await run([f]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /no folder support/);
+  assert.match(r.out, /Nothing was written/);
+  assert.deepEqual(writes(), []);
+  r = await run([f], { N8N_PLACEMENT_FOLDERS: 'skip' });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /created {2}wf1/);
+  assert.equal(state.workflows.length, 1);
 });
 
 test('the lint gate stops a file without tags before anything is written', async () => {
