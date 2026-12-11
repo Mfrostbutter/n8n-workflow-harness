@@ -5,7 +5,7 @@
 // Usage: node tools/doctor.mjs [env]
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT_DIR, loadEnv, resolveTarget, api, classifyNetworkError, proxyEnv, privateAddress } from './lib.mjs';
+import { KIT_DIR, loadEnv, resolveTarget, api, classifyNetworkError, proxyEnv, privateAddress, isWorkflowFile } from './lib.mjs';
 
 const envName = process.argv[2] ?? 'dev';
 let problems = 0;
@@ -115,7 +115,7 @@ async function main() {
   console.log('\nrepo');
   const wfDir = join(KIT_DIR, 'workflows', envName);
   if (existsSync(wfDir)) {
-    const n = readdirSync(wfDir).filter((f) => f.endsWith('.json')).length;
+    const n = readdirSync(wfDir).filter(isWorkflowFile).length;
     if (n > 0) ok(`workflows/${envName}/ has ${n} exported workflow${n === 1 ? '' : 's'}`);
     else if (emptyInstance) ok(`workflows/${envName}/ is empty and so is the instance: nothing to snapshot yet`);
     else note(`workflows/${envName}/ is empty. Run export-all to create a rollback point.`);

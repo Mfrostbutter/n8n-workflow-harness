@@ -36,6 +36,9 @@ export function rememberInstance(url, facts) {
 }
 
 /** Loads .env into process.env without overwriting existing values. A blank value (`KEY=`) is "not set". */
+/** True for a workflow JSON file; false for sidecars such as <workflow>.zones.json. */
+export const isWorkflowFile = (name) => name.endsWith('.json') && !/\.(zones|map|policy)\.json$/.test(name);
+
 export function loadEnv() {
   const f = join(KIT_DIR, '.env');
   if (!existsSync(f)) return;

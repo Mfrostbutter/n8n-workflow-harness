@@ -14,6 +14,7 @@ validate:
     - |
       for f in workflows/*/*.json; do
         [ -e "$f" ] || continue
+        case "$f" in *.zones.json|*.map.json|*.policy.json) continue ;; esac
         node scripts/validate.mjs "$f"
       done
     - |
@@ -28,4 +29,9 @@ drift:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
   script:
-    - node scripts/drift-check.mjs dev
+    - |
+      if [ -z "$N8N_API_URL_DEV" ] || [ -z "$N8N_API_KEY_DEV" ]; then
+        echo "drift skipped: set the N8N_API_URL_DEV and N8N_API_KEY_DEV CI/CD variables to compare against the dev instance"
+        exit 0
+      fi
+      node scripts/drift-check.mjs dev

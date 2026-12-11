@@ -21,7 +21,7 @@
 // a personal workflow is never transferred and its credential scope is not checked.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { loadEnv, resolveTarget, request, apiAll, fail, ExitSignal, instanceCache, rememberInstance } from './lib.mjs';
+import { loadEnv, resolveTarget, request, apiAll, fail, ExitSignal, instanceCache, rememberInstance, isWorkflowFile } from './lib.mjs';
 
 export const PERSONAL = 'personal';
 const errText = (r) => r.error ?? r.body?.message ?? (r.body ? JSON.stringify(r.body).slice(0, 300) : '');
@@ -413,7 +413,7 @@ export function formatReport(r) {
 
 export function loadFiles(path) {
   const files = statSync(path).isDirectory()
-    ? readdirSync(path).filter((f) => f.endsWith('.json')).sort().map((f) => join(path, f))
+    ? readdirSync(path).filter(isWorkflowFile).sort().map((f) => join(path, f))
     : [path];
   const out = [];
   for (const f of files) {

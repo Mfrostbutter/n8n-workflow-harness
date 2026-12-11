@@ -6,7 +6,7 @@
 //        node tools/drift-check.mjs prod --quiet  exit code only, for CI
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT_DIR, resolveTarget, api, apiAll, slugify, normalize, describeDiff, fail } from './lib.mjs';
+import { KIT_DIR, resolveTarget, api, apiAll, slugify, normalize, describeDiff, fail, isWorkflowFile } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const quiet = args.includes('--quiet');
@@ -23,7 +23,7 @@ log(`comparing workflows/${envName}/ against ${target.url}\n`);
 // --- what the repo says
 const repo = new Map();
 for (const f of readdirSync(dir)) {
-  if (!f.endsWith('.json')) continue;
+  if (!isWorkflowFile(f)) continue;
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(join(dir, f), 'utf8'));
