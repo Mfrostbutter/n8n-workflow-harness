@@ -1,5 +1,5 @@
 // Deploys one workflow JSON to an instance over the public API: validate and
-// lint gates, PUT by name (create when missing), placement, read-back verify.
+// node policy and lint gates, PUT by name (create when missing), placement, read-back verify.
 // The harness path for a community edition instance, which has no promotions
 // or environments; dev only on a licensed one (the promotion path owns prod).
 // Never activates: publishing is a separate, reviewed step.
@@ -74,6 +74,7 @@ async function main(argv) {
 
   // Gates first: a file that cannot promote does not reach the instance either.
   gate('validate', 'validate.mjs', [file]);
+  gate('nodes', 'node-policy.mjs', [file]);
   gate('lint', 'lint-workflow.mjs', [file, '--require-tags', '--require-placement', ...allowHosts.flatMap((h) => ['--allow-host', h])]);
 
   await requireFolders(t, wf); // before any write

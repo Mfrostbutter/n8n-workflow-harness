@@ -11,7 +11,7 @@ every validation result, and every template comes from it. It is pinned in
 `sha512` integrity hash, and installed into `node_modules/` by `npm ci` — so it
 is a reviewed, auditable dependency rather than a runtime download.
 
-Fifteen of the twenty-five skills in `.agents/skills/` are the **n8n-skills** pack
+Fifteen of the twenty-eight skills in `.agents/skills/` are the **n8n-skills** pack
 (v1.35.0, upstream commit 19cd793, refreshed 2026-10-19).
 Both projects are by **Romuald Członkowski**, both MIT licensed:
 
@@ -33,13 +33,22 @@ if you commit that output you *are* redistributing it — which MIT permits, wit
 the licence and copyright notice retained. Keep
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) intact if you do.
 
-The fifteen vendored skills, carried in unmodified:
+The fifteen vendored skills:
 
 `using-n8n-mcp-skills` (router), `n8n-mcp-tools-expert`,
 `n8n-workflow-patterns`, `n8n-node-configuration`, `n8n-expression-syntax`,
 `n8n-validation-expert`, `n8n-code-javascript`, `n8n-code-python`,
 `n8n-code-tool`, `n8n-agents`, `n8n-binary-and-data`, `n8n-error-handling`,
 `n8n-multi-instance`, `n8n-self-hosting`, `n8n-subworkflows`.
+
+**Local corrections (2026-12-17).** Ten of them carry corrections from runs on
+throwaway n8n 2.44.2 and 3.4.1 instances (2026-11-29): `n8n-workflow-patterns`,
+`n8n-node-configuration`, `n8n-expression-syntax`, `n8n-validation-expert`,
+`n8n-code-javascript`, `n8n-agents`, `n8n-binary-and-data`,
+`n8n-error-handling`, `n8n-self-hosting`, `n8n-subworkflows`. Each correction
+names the versions it was checked on. The corrections are this harness's, not
+the pack author's; the credit and the link above stay on these files. The other
+five are as upstream ships them.
 
 **Why they are vendored rather than installed.** Upstream ships this pack as a
 Claude Code plugin (`/plugin install czlonkowski/n8n-skills`), which is the
@@ -48,15 +57,17 @@ This repo vendors instead so it clones and runs with no marketplace access, no
 plugin approval, and no network beyond npm. If you can use the plugin, do:
 see [docs/10-MAINTENANCE.md](docs/10-MAINTENANCE.md).
 
-**Do not hand-edit a vendored skill.** Local edits are lost on the next refresh
-(`./scripts/refresh-skills.sh`). A change worth keeping belongs either in one of
-the original skills below, or upstream as a pull request.
+**A refresh drops the corrections.** `./scripts/refresh-skills.sh` replaces
+the vendored skills wholesale. Before a refresh, diff each corrected directory
+against the new upstream copy: keep upstream where it already fixed the point,
+re-apply the correction where it did not. Corrections that hold are worth
+sending upstream as a pull request.
 
 If you sponsor tools you depend on: https://github.com/sponsors/czlonkowski
 
 ## Skills original to this harness
 
-Ten skills are written from field experience delivering n8n to enterprise
+Thirteen skills are written from field experience delivering n8n to enterprise
 customers, and have no upstream equivalent:
 
 | Skill | Covers |
@@ -71,6 +82,9 @@ customers, and have no upstream equivalent:
 | `n8n-upgrade-plan` | Node inventory, typeVersion gaps, the plan for an instance upgrade |
 | `n8n-project-organization` | Projects, folders, tags and credential ownership: the placement in the JSON, `organize.sh`, credentials and data tables following a workflow |
 | `n8n-credential-mapping` | Which secret feeds which credential per environment: the committed secret map, `secret-map.sh`, the id ledger, rotation, verify |
+| `n8n-native-nodes-first` | The node ladder (dedicated node, HTTP Request on a credential, native transform, Code, a community node with a recorded exception), `node-policy.sh`, the deploy gate and the guard prompt |
+| `n8n-version-testbed` | A throwaway n8n of an exact version on Podman or Docker, a labelled run on it, node types per version, the 2.x to 3.x workflow check |
+| `n8n-workflow-map` | A Figma workflow map and architecture map from exported workflow JSON |
 
 ## n8n itself
 

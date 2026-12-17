@@ -57,6 +57,8 @@ Schedule Trigger → [Fetch Data] → [Process] → [Deliver] → [Log/Notify]
 
 ## Schedule Configuration
 
+The examples below are the `parameters` of Schedule Trigger 1.2. Each one activated on n8n 2.44.2 and 3.4.1; the timezone is a workflow setting (`settings.timezone`), not a node parameter.
+
 ### Interval Mode
 **Best for**: Simple recurring tasks
 
@@ -64,23 +66,17 @@ Schedule Trigger → [Fetch Data] → [Process] → [Deliver] → [Log/Notify]
 ```javascript
 // Every 15 minutes
 {
-  mode: "interval",
-  interval: 15,
-  unit: "minutes"
+  rule: { interval: [{ field: "minutes", minutesInterval: 15 }] }
 }
 
 // Every 2 hours
 {
-  mode: "interval",
-  interval: 2,
-  unit: "hours"
+  rule: { interval: [{ field: "hours", hoursInterval: 2 }] }
 }
 
 // Every day at midnight
 {
-  mode: "interval",
-  interval: 1,
-  unit: "days"
+  rule: { interval: [{ field: "days", triggerAtHour: 0 }] }
 }
 ```
 
@@ -89,26 +85,20 @@ Schedule Trigger → [Fetch Data] → [Process] → [Deliver] → [Log/Notify]
 
 **Examples**:
 ```javascript
-// Weekdays at 9 AM
+// Weekdays at 9 AM (triggerAtDay: 0 = Sunday ... 6 = Saturday)
 {
-  mode: "daysAndHours",
-  days: ["monday", "tuesday", "wednesday", "thursday", "friday"],
-  hour: 9,
-  minute: 0
+  rule: { interval: [{ field: "weeks", triggerAtDay: [1, 2, 3, 4, 5], triggerAtHour: 9 }] }
 }
 
 // Every Monday at 6 PM
 {
-  mode: "daysAndHours",
-  days: ["monday"],
-  hour: 18,
-  minute: 0
+  rule: { interval: [{ field: "weeks", triggerAtDay: [1], triggerAtHour: 18 }] }
 }
 ```
 
 ### Timezone Gotcha (applies to all modes)
 
-`triggerAtHour` / `hour` values use the **instance timezone, not UTC**. n8n resolves it from the `GENERIC_TIMEZONE` env var (or the workflow's timezone setting); when neither is set, it falls back to the host system timezone. A trigger set to hour 21 on a server in `America/Edmonton` fires at 9 PM MST, not 21:00 UTC. Always confirm the instance timezone before scheduling, or set the workflow timezone explicitly.
+`triggerAtHour` values use the **instance timezone, not UTC**. n8n resolves it from the `GENERIC_TIMEZONE` env var (or the workflow's timezone setting); when neither is set, it falls back to the host system timezone. A trigger set to hour 21 on a server in `America/Edmonton` fires at 9 PM MST, not 21:00 UTC. Always confirm the instance timezone before scheduling, or set the workflow timezone explicitly.
 
 ### Cron Mode (Advanced)
 **Best for**: Complex schedules
@@ -117,20 +107,17 @@ Schedule Trigger → [Fetch Data] → [Process] → [Deliver] → [Log/Notify]
 ```javascript
 // Every weekday at 9 AM
 {
-  mode: "cron",
-  expression: "0 9 * * 1-5"
+  rule: { interval: [{ field: "cronExpression", expression: "0 9 * * 1-5" }] }
 }
 
 // First day of every month at midnight
 {
-  mode: "cron",
-  expression: "0 0 1 * *"
+  rule: { interval: [{ field: "cronExpression", expression: "0 0 1 * *" }] }
 }
 
 // Every 15 minutes during business hours (9 AM - 5 PM) on weekdays
 {
-  mode: "cron",
-  expression: "*/15 9-17 * * 1-5"
+  rule: { interval: [{ field: "cronExpression", expression: "*/15 9-17 * * 1-5" }] }
 }
 ```
 
@@ -380,10 +367,9 @@ UTC                 - Universal Time
 
 // ✅ Good: Set workflow timezone
 {
-  timezone: "America/New_York",
-  schedule: {
-    mode: "daysAndHours",
-    hour: 9  // Always 9 AM Eastern, regardless of DST
+  settings: { timezone: "America/New_York" },
+  parameters: {
+    rule: { interval: [{ field: "days", triggerAtHour: 9 }] }  // Always 9 AM Eastern, regardless of DST
   }
 }
 ```
@@ -565,16 +551,12 @@ Schedule → Set (dryRun: true)
 ```javascript
 // Testing: every 1 minute
 {
-  mode: "interval",
-  interval: 1,
-  unit: "minutes"
+  rule: { interval: [{ field: "minutes", minutesInterval: 1 }] }
 }
 
 // Production: every 1 hour
 {
-  mode: "interval",
-  interval: 1,
-  unit: "hours"
+  rule: { interval: [{ field: "hours", hoursInterval: 1 }] }
 }
 ```
 

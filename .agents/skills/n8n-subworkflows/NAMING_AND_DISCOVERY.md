@@ -12,6 +12,11 @@ n8n has tags in the UI, but the MCP can't see them. Don't rely on tags for AI-si
 
 ## The naming convention is the discovery mechanism
 
+**This page is about workflow names, not node names.** Workflow names are searched
+by humans and by `n8n_list_workflows`, so they stay readable with a verb-first
+prefix. Node names are PascalCase because tools and code reference them; see
+**n8n-workflow-patterns**, Node naming.
+
 Use verb-first prefix names. The prefix groups the library; the verb + object says what it does:
 
 ```

@@ -61,9 +61,9 @@ The error Respond node, in JSON:
   "name": "Respond Error",
   "parameters": {
     "respondWith": "json",
-    "responseCode": 502,
     "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}",
     "options": {
+      "responseCode": 502,
       "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "application/json" }] }
     }
   }
@@ -131,8 +131,8 @@ Then an IF on `={{ $json.result.valid }}` (boolean → true) routes to your busi
   "name": "Respond 400",
   "parameters": {
     "respondWith": "json",
-    "responseCode": 400,
-    "responseBody": "={{ JSON.stringify({ error: 'validation_error', message: $json.result.validationError, details: $json.result.details, request_schema: $json.result.requiredSchema }) }}"
+    "responseBody": "={{ JSON.stringify({ error: 'validation_error', message: $json.result.validationError, details: $json.result.details, request_schema: $json.result.requiredSchema }) }}",
+    "options": { "responseCode": 400 }
   }
 }
 ```
@@ -183,7 +183,7 @@ A single error responder for all 5xx is fine. Differentiate the *body* (and code
     return JSON.stringify({ error: 'internal_error', message: 'An internal error occurred' });
 })() }}
 
-// responseCode on the same node:
+// options.responseCode on the same node:
 {{ /timeout/i.test($json.error?.message ?? '') ? 504
    : (/rate limit/i.test($json.error?.message ?? '') ? 503 : 500) }}
 ```
@@ -212,8 +212,8 @@ Instead: log the full error privately, return a sanitized message.
 
 ```json
 // Respond Error keeps the body clean:
-{ "responseCode": 502,
-  "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}" }
+{ "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}",
+  "options": { "responseCode": 502 } }
 ```
 
 The caller sees a clean message; the detail stays internal. Full do-not-leak list in **RESPONSE_SHAPES.md**.

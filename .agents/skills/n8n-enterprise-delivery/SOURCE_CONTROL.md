@@ -75,7 +75,11 @@ only if the customer's git host rejects ed25519.
 ## Promotions versus source control (added 2026-10-19)
 
 Promotions (n8n 2.40, licensed, `n8n-cli promotion-provider` and
-`promotion-environment`; `promotion-connection` up to `@n8n/cli` 0.24) reuse the Git-repository idea but change four things:
+`promotion-environment`; `promotion-connection` up to `@n8n/cli` 0.24) reuse the Git-repository idea but change four things.
+From `@n8n/cli` 0.25 the connection is split into one `promotion-environment`
+per direction, `clone` is `connect`, and `--expected-config-id` is
+`--expected-environment-id`; `n8n-promotion-pipeline` has the mapping and the
+CLI pin per instance version. The four points read the same with that substitution:
 
 1. **Scope.** An environment is `instance`-wide or `projects`-scoped, and a
    project links to one environment per direction. That is the per-project

@@ -139,6 +139,10 @@ Why it matters in delivery, in order:
    often the actual blocker in a security review.
 3. It gives rotation a home the customer already owns.
 
+Where external secrets is not available (Community, Cloud, a lab, OAuth types),
+the credential store is fed from the secret manager by name through the
+committed secret map: `n8n-credential-mapping`.
+
 The six providers, reference syntax, the three limits that change the design,
 refresh and rotation, and the untested unreachable-vault failure mode:
 `SECRETS.md`.
@@ -193,7 +197,7 @@ the queue env vars, four consequences of setting them, and the sizing method:
 
 **Known gap to be honest about:** native tracing shows what ran; it does not
 inherently mark a workflow that completed "successfully" while doing the wrong
-thing. Silent-failure detection is a pattern the FDE adds on top (assert on run
+thing. Silent-failure detection is a pattern the delivery team adds on top (assert on run
 data, mark the trace), not a product feature.
 
 Destinations, the full event catalog, audit redaction, and the retention vars:

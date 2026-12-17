@@ -82,11 +82,11 @@ This is the single most common API error-handling bug, and it's worth its own se
 
 **Every `Respond to Webhook` node defaults `responseCode` to 200** — including the ones you wired to error paths. An error branch that returns 200 with `{ "error": "..." }` looks like success to the caller's HTTP client, so their error handling (which keys off the status code) **never fires**. They process your error body as if it were data.
 
-So: set `responseCode` **explicitly** on every Respond node — not just the success one. (This trap is also documented in **n8n-node-configuration** NODE_FAMILY_GOTCHAS.md, "Webhook / Respond to Webhook".) A workflow can have many Respond nodes, one per response shape; n8n returns whichever fires first.
+So: set `responseCode` **explicitly** on every Respond node, under `options` (`options.responseCode`; a top-level `responseCode` is ignored and the caller gets 200, on 2.44.2 and 3.4.1) — not just the success one. (This trap is also documented in **n8n-node-configuration** NODE_FAMILY_GOTCHAS.md, "Webhook / Respond to Webhook".) A workflow can have many Respond nodes, one per response shape; n8n returns whichever fires first.
 
 ```json
-{ "responseCode": 502,
-  "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}" }
+{ "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}",
+  "options": { "responseCode": 502 } }
 ```
 
 For paths that differ only by number, set it with an expression instead of fanning out to N nodes — see **API_WORKFLOWS.md**, "5xx: differentiate the body".
@@ -192,9 +192,8 @@ Success:
   "name": "Respond Success",
   "parameters": {
     "respondWith": "json",
-    "responseCode": 200,
     "responseBody": "={{ JSON.stringify($json) }}",
-    "options": { "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "application/json" }] } }
+    "options": { "responseCode": 200, "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "application/json" }] } }
   }
 }
 ```
@@ -207,9 +206,8 @@ Error:
   "name": "Respond Error",
   "parameters": {
     "respondWith": "json",
-    "responseCode": 502,
     "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}",
-    "options": { "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "application/json" }] } }
+    "options": { "responseCode": 502, "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "application/json" }] } }
   }
 }
 ```
@@ -217,4 +215,4 @@ Error:
 Two notes that bite people:
 
 - **Always set `Content-Type: application/json` explicitly.** Default behavior depends on the body shape and isn't reliable.
-- **With `respondWith: "json"`, pass the object, not a stringified string.** If you hand it `JSON.stringify(obj)` it serializes that string *again* and you get a double-encoded body. Either use `respondWith: "json"` with an object expression (`={{ { error: 'x' } }}`), or keep `JSON.stringify(...)` and let the node treat it as the already-final body — pick one and be consistent. (See **n8n-node-configuration** NODE_FAMILY_GOTCHAS.md.)
+- **With `respondWith: "json"`, pass the object, not a stringified string.** If you hand it `JSON.stringify(obj)` it can serialize that string *again* and you get a double-encoded body. This did not reproduce on 2.44.2 or 3.4.1 (Respond to Webhook 1.1 and 1.5 returned the same plain JSON for both forms); verify on the target version. Either use `respondWith: "json"` with an object expression (`={{ { error: 'x' } }}`), or keep `JSON.stringify(...)` and let the node treat it as the already-final body — pick one and be consistent. (See **n8n-node-configuration** NODE_FAMILY_GOTCHAS.md.)

@@ -15,7 +15,7 @@ description: >-
 
 # Custom node distribution
 
-Custom node work shows up in FDE engagements as "we need a connector for X".
+Custom node work shows up in customer engagements as "we need a connector for X".
 This skill owns the part the field engineer owns solo: **getting the node
 installed, everywhere it has to run, in a way the customer can maintain.**
 
@@ -64,6 +64,22 @@ Checklist for any queue-mode install:
 If the customer scales workers automatically, the mounted-directory path needs a
 shared volume or an init container. Say that up front; it is the most common way
 this goes wrong three weeks after handoff.
+
+---
+
+## n8n 3
+
+Two changes move the choice above (from n8n's v3 breaking-change rules; not
+yet run by us with a custom node):
+
+- **n8n runs from the container image only.** There is no npm install of n8n to
+  add a package to, so every path ends in the image or a mount: the baked image
+  is the default, the mounted extensions directory the fallback.
+- **Unverified community packages do not load by default.** A package installed
+  through the community installer needs the verified badge or
+  `N8N_UNVERIFIED_PACKAGES_ENABLED=true` on every process. Whether a node loaded
+  from `N8N_CUSTOM_EXTENSIONS` is affected is not tested: run it on a 3.x testbed
+  (`n8n-version-testbed`) before promising the path to a customer.
 
 ---
 

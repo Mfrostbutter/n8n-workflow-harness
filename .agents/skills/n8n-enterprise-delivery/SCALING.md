@@ -9,7 +9,7 @@ Reference depth for the queue mode section of `SKILL.md`.
 | `N8N_CONCURRENCY_PRODUCTION_LIMIT` | disabled | Caps concurrent **production** executions (webhook and trigger started). Excess queues FIFO. |
 | `--concurrency` (worker flag) | per worker | Per-worker execution slots in queue mode. |
 | `N8N_CONCURRENCY_EVALUATION_LIMIT` | tier: Community/Pro 1, Business 3, Enterprise 5 | Caps concurrent evaluation test runs. Separate pool from production. |
-| `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS` | `false` | Send manual (editor) executions to workers instead of main. |
+| `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS` | `false` (2.x only) | Send manual (editor) executions to workers instead of main. Removed in n8n 3: manual executions always run on workers in queue mode. |
 | `N8N_MULTI_MAIN_SETUP_ENABLED` | `false` | Multiple main processes, licensed. Leader key TTL 10s, check interval 3s. |
 | `QUEUE_HEALTH_CHECK_ACTIVE` | `false` | The endpoint a load balancer or k8s probe needs. |
 | `QUEUE_BULL_PREFIX` | none | Namespaces all queue keys. This is how two instances share one Redis. |
@@ -26,7 +26,9 @@ Four consequences worth knowing before you set any of them:
    this setting.
 3. **Turn on `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS`** on any instance where people
    build. Otherwise a developer testing a heavy workflow in the editor competes
-   with the scheduler on main.
+   with the scheduler on main. On n8n 3 this is no longer a choice: the variable
+   is gone and workers always take manual executions, so size worker memory for
+   editor test runs too (`n8n-upgrade-plan/V3.md`).
 4. **Stalled-job handling can re-run an execution.** `QUEUE_WORKER_LOCK_DURATION`
    is 60000ms, renewed every `QUEUE_WORKER_LOCK_RENEW_TIME` 10000ms, with
    `QUEUE_WORKER_STALLED_INTERVAL` 30000ms and `QUEUE_WORKER_MAX_STALLED_COUNT` 1.

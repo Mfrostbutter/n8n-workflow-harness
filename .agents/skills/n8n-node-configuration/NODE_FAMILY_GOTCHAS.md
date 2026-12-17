@@ -47,21 +47,21 @@ Apply surgically with `patchNodeField` on `parameters.options.fallbackOutput`, o
 
 ## Merge
 
-Two traps, both silent. They live on different Merge modes — `numberOfInputs` on Append/Combine, `useDataOfInput` on Choose Branch — so in practice you hit one or the other, not both.
+Two traps, both silent. They live on different Merge modes — `numberInputs` on Append/Combine, `useDataOfInput` on Choose Branch — so in practice you hit one or the other, not both.
 
 ### Trap 1: input count defaults to 2
 
 **Symptom:** you wire 3+ sources into a Merge, the canvas shows three wires going in, the workflow validates and runs — but only the first two sources' items appear downstream. The third silently drops.
 
-**Cause:** `numberOfInputs` defaults to `2`. The third wire connects to an input slot that doesn't exist on the node.
+**Cause:** `numberInputs` defaults to `2`. The third wire connects to an input slot that doesn't exist on the node.
 
-**Fix:** set `numberOfInputs` to match your wire count.
+**Fix:** set `numberInputs` to match your wire count. The name is `numberInputs` on Merge 3 to 3.3 (2.44.2 and 3.4.1); a `numberOfInputs` key is ignored and the third input still drops.
 
 ```json
-{ "parameters": { "mode": "append", "numberOfInputs": 3 } }
+{ "parameters": { "mode": "append", "numberInputs": 3 } }
 ```
 
-Verify with `get_node` for the merge node on the user's n8n version — the field name has shifted across versions. After building, pull the workflow with `n8n_get_workflow` and confirm `parameters.numberOfInputs` matches the number of source entries in the `connections` object feeding it.
+Verify with `get_node` for the merge node on the user's n8n version — the field name has shifted across versions. After building, pull the workflow with `n8n_get_workflow` and confirm `parameters.numberInputs` matches the number of source entries in the `connections` object feeding it.
 
 ### Trap 2: `useDataOfInput` is 1-indexed, connections are 0-indexed
 
@@ -188,7 +188,7 @@ Entry and exit of request/response API workflows. `get_node` is canonical for fi
 
 **Cause:** `responseCode` defaults to `200` on every Respond to Webhook node, including the ones you wired to error paths.
 
-**Fix:** set `responseCode` explicitly on every Respond branch — 4xx for caller errors (400 validation, 401/403 auth, 409 conflict, 429 rate limit), 5xx for server errors. A workflow can have multiple Respond nodes, one per response shape; n8n returns whichever fires first.
+**Fix:** set `options.responseCode` explicitly on every Respond branch (a top-level `responseCode` is ignored and returns 200, on 2.44.2 and 3.4.1) — 4xx for caller errors (400 validation, 401/403 auth, 409 conflict, 429 rate limit), 5xx for server errors. A workflow can have multiple Respond nodes, one per response shape; n8n returns whichever fires first.
 
 ### Use `responseMode: "responseNode"` for real request/response APIs
 
@@ -200,9 +200,9 @@ Entry and exit of request/response API workflows. `get_node` is canonical for fi
 
 ### `respondWith: "json"` takes the object, not a stringified string
 
-**Symptom:** the response body comes back double-encoded — escaped quotes, a JSON string wrapped in another JSON string.
+**Symptom:** the response body comes back double-encoded: escaped quotes, a JSON string wrapped in another JSON string.
 
-**Cause:** the `responseBody` field accepts both an object and a string. If you pass `JSON.stringify(obj)`, n8n serializes that string again.
+**Cause:** the `responseBody` field accepts both an object and a string. If you pass `JSON.stringify(obj)`, n8n can serialize that string again. This did not reproduce on 2.44.2 or 3.4.1: with Respond to Webhook 1.1 and 1.5, a `JSON.stringify` of a nested payload and the same object came back as identical plain JSON. Verify on the target version.
 
 **Fix:** pass the object directly in expression mode and let the node serialize it once:
 
@@ -236,6 +236,6 @@ Entry and exit of request/response API workflows. `get_node` is canonical for fi
 
 **Symptom:** an instance restart or downtime window overlapping a scheduled time, and that run never happens.
 
-**Cause:** schedules fire against the instance's clock. If the instance is down at fire time, the run is simply skipped — there's no catch-up queue.
+**Cause:** schedules fire against the instance's clock. If the instance is down at fire time, the run is simply skipped; with the default policy there is no catch-up. Schedule Trigger 1.4 adds `misfirePolicy` (default `skip`, also `coalesce` and `coalesce_owner`) and `misfireGraceSeconds` on 2.44.2 and 3.4.1 (read from the node description; what they do after a restart was not run).
 
 **Fix:** for business-critical schedules, make the workflow idempotent (running it twice produces the same result) and, where it matters, detect missed runs at workflow start by comparing the last successful run to the expected cadence and catching up.

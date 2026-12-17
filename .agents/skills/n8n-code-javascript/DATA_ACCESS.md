@@ -15,6 +15,12 @@ In n8n Code nodes, you access data from previous nodes using built-in variables 
 4. **`$node["NodeName"].json`** - Specific node references
 5. **`$json`** - Direct current item (legacy, use `$input` instead)
 
+> **Naming.** Nodes you create are named in PascalCase (`HttpRequest`,
+> `GetToken`), so `$('GetToken')` and `$node.GetToken.json` both work without
+> quoting. Examples below that show spaces are referencing nodes that already
+> exist under a name you did not choose; for those the bracket form is required.
+> Convention in **n8n-workflow-patterns**, Node naming.
+
 ---
 
 ## Pattern 1: $input.all() - Process All Items
@@ -282,7 +288,7 @@ return matching;
 - Per-item API calls or validations
 - Item-specific error handling
 
-**IMPORTANT**: Only use in "Each Item" mode. Will be undefined in "All Items" mode.
+**IMPORTANT**: Only use in "Each Item" mode. In "All Items" mode it does not fail: it returns the first item only (n8n 2.44.2 and 3.4.1), which silently ignores the rest.
 
 ### Basic Usage
 
@@ -659,8 +665,8 @@ const names = items.map(item => item.json.name);
 ### Mistake 3: Using $input.item in All Items Mode
 
 ```javascript
-// ❌ WRONG: $input.item is undefined in "All Items" mode
-const data = $input.item.json;  // Error!
+// ❌ WRONG: in "All Items" mode $input.item is the first item only
+const data = $input.item.json;  // ignores every other item
 
 // ✅ CORRECT: Use appropriate method
 const data = $input.first().json;  // Or $input.all()
@@ -855,7 +861,7 @@ const allResults = staticData.results || [];
 
 ### pairedItem for New Output Items
 
-When creating new items that don't map 1:1 to input items, include `pairedItem` — otherwise downstream Set nodes fail with `paired_item_no_info`:
+When creating new items that don't map 1:1 to input items, include `pairedItem` — otherwise downstream nodes that read `$('Node').item` fail with "Paired item data for item from node '...' is unavailable" (2.44.2 and 3.4.1):
 
 ```javascript
 const results = [];

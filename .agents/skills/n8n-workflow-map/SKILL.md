@@ -28,8 +28,8 @@ no panels.
 
 ## Procedure
 
-1. **Export the workflows** to `workflows/<env>/` (`./scripts/export-all.sh`) so
-   the JSON is the instance's truth. Note the file names.
+1. **Export the workflows** to `workflows/<env>/` (`./scripts/export-all.sh`) so the JSON
+   is the instance's truth. Note the file names.
 2. **Write the two config files** in the engagement, `docs/maps/`:
    - `pages.json`: `{"Page name": ["file.json", ...]}`. One page per big
      workflow, small ones grouped. Boards stack vertically on a page.
@@ -38,10 +38,13 @@ no panels.
      the handoff's architecture table.
 3. **Generate**:
    ```
-   python3 scripts/workflow-map.py model workflows/dev/*.json -o /tmp/map.json
+   python3 scripts/workflow-map.py model $(ls workflows/dev/*.json | grep -v '\.zones\.json$') -o /tmp/map.json
    python3 scripts/workflow-map.py figma /tmp/map.json --pages docs/maps/pages.json \
-     --arch docs/maps/architecture.json --out-dir /tmp/js --replace
+     --arch docs/maps/architecture.json --out-dir /tmp/js --replace --source-prefix workflows/dev/
    ```
+   Zones sidecars (`*.zones.json`) stay out of the file list. Rows are
+   compacted to 32 px by default; `--canvas-pitch` on `model` keeps the
+   canvas pitch. `--source-prefix` is the path printed under each board.
    `--replace` makes each script clear its page before drawing, so a re-run
    replaces the boards instead of adding a second copy. Syntax-check each
    script with node before sending it: the scripts use top-level `await`, so

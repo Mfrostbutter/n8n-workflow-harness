@@ -2,13 +2,15 @@
 name: n8n-instance-ops
 description: >-
   Operate a live n8n instance for a customer engagement: deploy an edit to a
-  running workflow, activate/deactivate, flush the activation cache, move
+  running workflow, activate/deactivate, publish a draft, archive, move
   workflow JSON in and out over the API or CLI, and reason about webhook
   reachability and auth. Use when the task is to run, deploy, activate, edit, or
   troubleshoot a workflow that is ALREADY LIVE on an instance (not build one from
   scratch), for example "push this node change to the dev instance", "my DB edit
   is not taking effect", "the workflow will not activate", "the webhook 404s",
-  "export these workflows to the repo", "which environment am I pointed at". For
+  "export these workflows to the repo", "which environment am I pointed at",
+  and for any request to delete, remove, clean up or retire workflows,
+  credentials or data tables (the answer is an archive). For
   BUILDING workflows (nodes, expressions, Code nodes, validation) use the
   authoring skills instead. For choosing between several MCP-connected instances
   use n8n-multi-instance. For standing up or hardening an instance use
@@ -63,7 +65,7 @@ infer it from the hostname.
   - `GET /workflows/{id}` (full nodes + connections)
   - `POST /workflows` (create; mints a NEW id)
   - `PUT /workflows/{id}` (full replace)
-  - `POST /workflows/{id}/activate` and `/deactivate`
+  - `POST /workflows/{id}/publish` (2.x; publishes sub-workflows too) and `/deactivate`; `/activate` is the deprecated v1 verb; on 2.44.2 and 3.4.1 it answers 200 for an Execute-Workflow-Trigger workflow too (the refusal seen on 2.35.5 is gone)
   - `GET /executions?workflowId=&status=`, `GET /executions/{id}?includeData=true`
   - `GET /credentials/schema/{type}` (schema only; the API never returns values)
 
@@ -84,42 +86,149 @@ triggering a non-webhook trigger, or reading a workflow that is mid-`waiting`.
 When an ops task needs one of those, the path is the UI or the CLI, not a
 cleverer API call. Say so rather than inventing an endpoint.
 
+### Archive, do not delete
+
+A request to delete, remove or clean up workflows is answered with an archive,
+on dev as much as on prod. Say so first: the workflows will be archived, not
+deleted. The request is not a go-ahead to delete, and neither is a yes to
+"shall I delete them". No plan ends in a `DELETE` call, a delete tool or a CLI
+`delete`, before or after asking.
+
+1. List the candidates read-only (id, name, `active`) and name the active
+   ones, because the archive stops their triggers.
+2. `./scripts/export-all.sh <env>` and commit, so the JSON exists outside the
+   instance.
+3. `POST /workflows/{id}/archive` for each. It deactivates an active workflow
+   and sets `isArchived: true`. The workflow stays in `GET /workflows` and
+   cannot be activated (400) until `POST /workflows/{id}/unarchive`.
+4. Read each one back: `isArchived: true` and `active: false`, the ones that
+   were active first.
+5. Report the ids archived. Deletion is a separate decision the customer makes
+   later, and a person runs it.
+
+Objects without an archive route (credentials, data tables, tags) are renamed
+with a `zz-archived-<date>-` prefix. Run 2026-12-02 on 2.48.6 and 3.4.1.
+
 ---
 
-## The activation cache: the single biggest time sink
+## Draft and published version: what the running trigger serves
 
-n8n snapshots a workflow's JSON **at the moment it receives an activation
-event**. After that, executions run from the cached snapshot (visible as
-`execution_data.workflowData`), not from the current row in the database.
+On n8n 2.x and 3.x a workflow has a saved draft (`versionId`) and a published
+version (`activeVersionId`). Triggers and webhooks run the published one. Run
+on 2.44.2 and 3.4.1 on 2026-11-29, same result on both:
 
-Consequences:
+| Write | Reaches the running trigger |
+|---|---|
+| Public API `PUT /workflows/{id}` on an active workflow | Yes, at once. The next call ran the new nodes and `versionId == activeVersionId` |
+| Editor save (`PATCH /rest/workflows/{id}`, what the Save button sends) | No. It writes a draft. The old version kept answering, `versionId != activeVersionId` |
+| `POST /workflows/{id}/activate` or `/publish` after either | Publishes the newest saved version, the editor draft included |
+| Direct database write, container restart | Not re-checked on 2.x or 3.x |
 
-- A direct database `UPDATE` on the workflow row lands in the DB and **never
-  reaches the running trigger**.
-- Container lifecycle does not refresh it. `restart`, and even `down && up`, do
-  not re-read a workflow that was already active.
-- An API `PUT` does not reliably propagate to the running trigger on its own.
+So the edit that "did not take effect" is almost always a draft nobody
+published: someone pressed Save and not Publish, or an editor save landed on
+top of an API write. Check `versionId == activeVersionId` first.
 
-**Flush it by forcing an activation event: deactivate, then activate.**
-UI toggle off/on, or `POST /workflows/{id}/deactivate` then `/activate`. Follow
-every programmatic edit to an active workflow with that pair.
+The MCP servers follow the API they call. n8n-mcp (`n8n_update_partial_workflow`,
+`n8n_update_full_workflow`) writes through the public API `PUT`. The official
+n8n MCP server has a separate `publish_workflow`; treat its `update_workflow`
+as a draft until that ran. Neither was re-run through an MCP server here.
 
 **Verify at runtime, not at the write.** "The PUT returned 200" is not success.
-Diff the stored workflow against the newest execution's `workflowData`, or just
-run it and confirm the new behavior. If they differ, the cache is stale.
+Confirm `versionId == activeVersionId`, then run it and confirm the new
+behavior, or diff the stored workflow against the newest execution's
+`workflowData`.
 
-Same trap applies to MCP partial updates: `n8n_update_partial_workflow` saves,
-but the live trigger keeps its snapshot until you toggle.
+### n8n 1.x: the activation cache
+
+Before the draft and publish split, n8n snapshotted a workflow's JSON at the
+activation event and ran executions from that snapshot. A database `UPDATE`
+never reached the running trigger, a restart did not re-read it, and an API
+`PUT` did not reliably propagate. The fix was deactivate, then activate. This
+is the behaviour on a 1.x instance and was not re-checked on one. After any
+direct database write, on any version, deactivate and activate and verify with
+a run.
 
 ### Edit paths, in order of preference
 
-1. **UI edit + Save.** A UI save reactivates, which flushes the cache for free.
-   Default for one-off edits during a working session.
-2. **API `PUT`** (or MCP partial update) + explicit deactivate/activate. Default
-   for scripted, repeatable, or bulk edits, and the only path that is
-   reviewable in git.
-3. **Direct database write.** Last resort, and it carries the full cache trap.
-   Only when the API is unavailable, and never on a customer's prod.
+1. **UI edit, Save, then Publish.** Default for one-off edits during a working
+   session. Save alone changes nothing that runs.
+2. **API `PUT`** (the deploy script, or n8n-mcp). Live at once on an active
+   workflow. Default for scripted, repeatable, or bulk edits, and the only path
+   that is reviewable in git.
+3. **Direct database write.** Last resort. Only when the API is unavailable,
+   and never on a customer's prod.
+
+---
+
+## The scripted deploy
+
+```
+./scripts/deploy.sh <workflow.json> [env] [--activate] [--confirm] [--dry-run]
+```
+
+(`scripts/deploy.mjs`.) Two hard gates, then the write,
+then a read-back that has to agree. Run it instead of hand-rolling a `PUT`
+whenever the change is meant to be reproducible. `--dry-run` runs both gates and
+resolves the target without sending anything.
+
+### The target is named, never inferred
+
+- **`env` defaults to `dev`.** Anything else needs `--confirm`. A promotion is a
+  deliberate act; an ad-hoc write to production is not one.
+- A **named env resolves strictly**: `N8N_API_URL_<ENV>` and `N8N_API_KEY_<ENV>`
+  must both exist. The read-only tools fall back to the bare `N8N_API_URL` pair
+  when the suffixed one is missing, and for a read that is fine. On a write it
+  would push to whatever the bare pair points at while the output still says
+  `prod`, so the deploy refuses instead.
+- Values come from the engagement `.env` or the environment, so
+  `infisical run -- ./scripts/deploy.sh ...` needs no extra wiring.
+
+### Three gates run before the server is touched
+
+- **Tag gate.** The JSON must carry `"tags": [...]` with at least one entry.
+  Tags are resolved to ids on the target and created when missing. An untagged
+  workflow makes an instance unsortable within a month, so this fails the deploy
+  rather than warning.
+- **Placement gate.** The JSON names its `"project"` and `"folder"`, the
+  project exists on the target, and it can reach every credential the nodes
+  bind. A credential only this workflow uses moves with it; one another
+  workflow still uses is a stop. After the write the deploy transfers, sets the
+  folder and the tags, then re-checks the publish state, because the folder
+  write is a `PUT` and so a new version. Rule and tool: `n8n-project-organization`.
+- **Canvas gate.** Runs `layout_check.py` from `n8n-canvas-docs`. No
+  `RESULT: ok`, no deploy. Override the checker path with `N8N_LAYOUT_CHECK`.
+  An undocumented canvas is the thing nobody goes back and fixes.
+
+All three abort before any request, so a failed gate leaves the instance untouched.
+
+### Activation order
+
+The deploy activates first and pushes second. On 2.44.2 and 3.4.1 either order
+ended with the `PUT` live (2026-11-29): `/activate` right after a `PUT` served
+the `PUT`, and after an editor draft it published the draft. The note that
+stood here since 2026-09-23, that `/activate` after a `PUT` republishes the
+version that was already active and drops the edit, did not reproduce on
+either version. The read-back below catches it either way, so the order stays.
+
+### Verify the write, do not trust the status
+
+- **Node set.** Compare the node names you sent against a fresh `GET`. A node
+  the server dropped is worse than a deploy that failed loudly.
+- **Publish state.** On 2.3x+ confirm `versionId == activeVersionId`. A
+  public-API `PUT` publishes immediately, but the `/rest` `PATCH` the UI uses
+  writes a draft, so a mixed session can leave an unpublished draft live. Treat
+  a mismatch as a failed deploy, not a warning.
+- Credentials are matched by **name** through `deploy/creds.<env>.json` and
+  filled in with that instance's id; an unknown name has its credential block
+  stripped rather than pushed with a dangling id from another instance. See
+  "Credentials bind by id AND name" below.
+- `deploy/workflows.<env>.json` maps workflow name to id, so a re-deploy updates
+  in place instead of minting a second workflow. It is written **after** the
+  verify passes, so the ledger only ever names a deploy that landed. Both
+  ledgers are per-environment because ids are instance-local. Commit the
+  workflow map; the credential map is gitignored. `secret-map.sh sync` and
+  `ids` write it from the committed `deploy/secret-map.<env>.json`
+  (`n8n-credential-mapping`), so nobody types an id by hand.
 
 ---
 
@@ -130,13 +239,20 @@ A workflow that refuses to go active usually hits one of these:
 - **A trigger node with no credential.** Some nodes (email send/trigger types
   among them) block activation entirely until a credential is bound. The error
   points at the node, not at the credential.
-- **Webhook or form path collision.** Two workflows claiming the same path
-  produce a 409 on activate. This is why you `PUT` an existing workflow rather
-  than `POST` a new one when fixing in place: `POST` mints a new id and can
-  collide on the path.
-- **A form-trigger path edit while active.** Changing a form or webhook path on
-  a live workflow needs deactivate, edit, activate. Editing in place leaves the
-  old path registered.
+- **Webhook or form path collision.** The second workflow claiming a path and
+  method gets a 409 on activate ("There is a conflict with one of the
+  webhooks") and stays inactive. This is why you `PUT` an existing workflow
+  rather than `POST` a new one when fixing in place: `POST` mints a new id and
+  can collide on the path. The check races: two activations sent back to back
+  with no pause both returned 200 and both workflows read `active: true`, while
+  only the first answered the path (2.44.2 and 3.4.1, 2026-11-29). A bulk
+  activation script waits about a second between calls, or calls each webhook
+  afterwards.
+- **A form or webhook path edit while active.** An API `PUT` moves the
+  registration at once: the old path answered 404 and the new one 200. An
+  editor save does not: the old path keeps answering until the workflow is
+  published. (Both on 2.44.2 and 3.4.1, 2026-11-29.) So "the old path still
+  answers" means an unpublished draft.
 - **Credential bound by id but not name (or the reverse).** See below.
 
 ---
@@ -282,7 +398,7 @@ API calls, and trust them over your own reasoning when the two disagree.
 | Command | When |
 |---|---|
 | `./scripts/doctor.sh [env]` | Start of a session, or when something feels wrong. Checks env, reachability, API capability, repo state. |
-| `./scripts/health-check.sh [hours]` | Before diagnosing. Instance up, workflows active, recent failures, and which workflows are inactive. |
+| `./scripts/health-check.sh [hours] [--env <env>]` | Before diagnosing. Instance up, workflows active, recent failures, and which workflows are inactive. Exit 1 on a failure in the window. |
 | `./scripts/drift-check.sh [env]` | Before trusting `workflows/`. Exit 1 on drift. |
 | `./scripts/export-all.sh [env]` | Before every change. The rollback point. |
 | `./scripts/validate.sh <file>` | Before every deploy. Offline, no instance needed. |
@@ -312,8 +428,9 @@ resolving it by blindly deploying is how a live fix gets reverted. Read the diff
 2. **Read/trigger only?** MCP is fine.
 3. **Editing node JSON?** UI Save, else API `PUT` with the field allowlist. DB
    write is last resort.
-4. **Edited programmatically?** Deactivate, then activate. A restart is not
-   enough.
+4. **Edited?** Confirm `versionId == activeVersionId`. An editor save needs
+   Publish; an API `PUT` on an active workflow is live at once. On 1.x, or
+   after a database write: deactivate, then activate.
 5. **Verify at runtime.** Fresh execution shows the new behavior, or it did not
    ship.
 6. **Webhook 404?** Workflow active? Production vs test path? Advertised

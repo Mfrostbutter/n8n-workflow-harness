@@ -194,7 +194,7 @@ const name = $json.body.name;
 ```
 
 ### #2: Return Format
-**Prefer the canonical `[{json: {...}}]`** — unambiguous in both execution modes. A bare object auto-wraps in *Run Once for All Items* mode, so it runs too; what actually fails is returning a primitive (string/number) or `null`.
+**Prefer the canonical `[{json: {...}}]`** — unambiguous in both execution modes. A bare object auto-wraps in *Run Once for All Items* mode, so it runs too; what actually fails is returning a primitive (string/number) or `undefined`; `null` gives zero items.
 
 ```javascript
 // ⚠️ Auto-wrapped in All Items mode → [{json: {result: 'success'}}]. Runs, but prefer the array form.
@@ -290,7 +290,7 @@ const value = $json.field;
 ### Essential Rules
 1. Choose "All Items" mode (recommended)
 2. Access data: `$input.all()`, `$input.first()`, `$input.item`
-3. **Return** the canonical `[{json: {...}}]` (bare objects auto-wrap in All Items mode; primitives/`null` fail)
+3. **Return** the canonical `[{json: {...}}]` (bare objects auto-wrap in All Items mode; primitives/`undefined` fail, `null` gives zero items)
 4. **Webhook data**: Under `.body` property
 5. **No `{{}}` syntax**: Use JavaScript directly
 

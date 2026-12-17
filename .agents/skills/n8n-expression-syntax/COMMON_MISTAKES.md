@@ -128,7 +128,7 @@ $json.email
 
 ## 6. Double Wrapping
 
-**Problem**: Literal {{ }} appears in output
+**Problem**: The node fails with "invalid syntax"
 
 ❌ **Wrong**:
 ```
@@ -140,9 +140,9 @@ $json.email
 {{$json.field}}
 ```
 
-**Why it fails**: Only one set of {{ }} is needed. Extra braces are treated as literal characters.
+**Why it fails**: Only one set of {{ }} is needed. The extra braces make the expression invalid.
 
-**How to identify**: Output shows "{{value}}" instead of just "value".
+**How to identify**: The node fails with "invalid syntax" (n8n 2.44.2 and 3.4.1).
 
 ---
 
@@ -343,7 +343,7 @@ The same holds for optional chaining (`{{ $json.user?.email }}`) and string-keye
 
 ## 15. Empty Expression Brackets
 
-**Problem**: Literal {{}} in output
+**Problem**: The node fails with "invalid syntax"
 
 ❌ **Wrong**:
 ```
@@ -358,7 +358,7 @@ The same holds for optional chaining (`{{ $json.user?.email }}`) and string-keye
 
 **Why it fails**: Empty expression brackets have nothing to evaluate.
 
-**How to identify**: Literal "{{ }}" text appears in output.
+**How to identify**: The node fails with "invalid syntax" (n8n 2.44.2 and 3.4.1).
 
 ---
 
@@ -412,7 +412,7 @@ Wrap temporarily to see the message, fix the path, then remove the wrapper. Alwa
 | Space in field | Syntax error | Use `['field name']` |
 | Space in node | Undefined | Use `["Node Name"]` |
 | Wrong case | Undefined | Match exact case |
-| Double {{ }} | Literal braces | Remove extra {{ }} |
+| Double {{ }} | "invalid syntax" error | Remove extra {{ }} |
 | .0 array | Syntax error | Use [0] |
 | {{ }} in Code | Literal string | Remove {{ }} |
 | No quotes in $node | Syntax error | Add quotes |
@@ -421,7 +421,7 @@ Wrap temporarily to see the message, fix the path, then remove the wrapper. Alwa
 | Dynamic path | Doesn't work | Use static path |
 | Missing .json | Undefined | Add .json |
 | Template literal / `+` outside {{ }} | Literal text | Wrap in {{ }} (both work inside) |
-| Empty {{ }} | Literal braces | Add expression |
+| Empty {{ }} | "invalid syntax" error | Add expression |
 | JMESPath `"PL"` in a filter | `[]`, no error | `'PL'` for strings, `` `100` `` for numbers |
 | JMESPath over `.all()` without `json.` | `[]` | `[?json.field=='x'].json.name` |
 | Any JS error inside {{ }} at runtime | `null`, node still succeeds | Check preview + output values; try/catch wrapper to see the message |

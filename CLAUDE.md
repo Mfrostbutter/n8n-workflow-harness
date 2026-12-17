@@ -3,7 +3,7 @@
 ## Claude Code only
 
 - Skills load from `.claude/skills/`, which `npm run gen:agents` generates from
-  `.agents/skills/` (links; copies on Windows, hidden from git). Twenty-five
+  `.agents/skills/` (links; copies on Windows, hidden from git). Twenty-eight
   skills; the router is `using-n8n-mcp-skills`.
 - Hooks and permissions live in `.claude/settings.json`: the session contract
   is injected at start, instance-mutating `n8n_*` calls get a reminder, and

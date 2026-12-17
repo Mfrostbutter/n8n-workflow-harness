@@ -158,7 +158,7 @@ Execution data is stored in n8n's database, and large base64 blobs bloat it and 
 | Tens of MB | Works, but slower; watch instance memory |
 | 100 MB+ | Offload to external storage and pass a URL/ID instead |
 
-For large files, the pattern is: upload to object storage as soon as the bytes exist, thread the URL or key through the workflow as plain JSON, and re-fetch only at the node that actually needs the bytes. This keeps the per-item payload small and the execution fast. (If a self-hosted instance uses filesystem binary-data mode rather than in-memory, the database pressure is lower, but the same offload advice holds for genuinely large files.)
+For large files, the pattern is: upload to object storage as soon as the bytes exist, thread the URL or key through the workflow as plain JSON, and re-fetch only at the node that actually needs the bytes. This keeps the per-item payload small and the execution fast. (A self-hosted instance stores binary data on the filesystem by default, or in the database in queue mode, on 2.44.2 and 3.4.1 (read from the images); n8n 3 no longer accepts the in-memory `default` mode. Filesystem mode keeps the database pressure lower, but the same offload advice holds for genuinely large files.)
 
 ---
 

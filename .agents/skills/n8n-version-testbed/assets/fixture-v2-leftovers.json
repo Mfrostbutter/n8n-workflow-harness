@@ -1,0 +1,19 @@
+{
+  "name": "Fixture: v2 leftovers that n8n 3 flags",
+  "nodes": [
+    {"name": "Every hour", "type": "n8n-nodes-base.cron", "typeVersion": 1, "position": [0, 0], "parameters": {}},
+    {"name": "Old function", "type": "n8n-nodes-base.function", "typeVersion": 1, "position": [208, 0], "parameters": {"functionCode": "return items;"}},
+    {"name": "Is it set", "type": "n8n-nodes-base.if", "typeVersion": 2.3, "position": [416, 0], "alwaysOutputData": true, "parameters": {}},
+    {"name": "Paired", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [624, 0], "parameters": {"assignments": {"assignments": [{"id": "a", "name": "x", "type": "string", "value": "={{ $getPairedItem('Old function', 0, 0) }}"}]}}},
+    {"name": "Eval", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [832, 0], "parameters": {"jsCode": "return [{ json: { v: $evaluateExpression('{{ 1 + 1 }}') } }];"}},
+    {"name": "Call by URL", "type": "n8n-nodes-base.executeWorkflow", "typeVersion": 1.2, "position": [1040, 0], "parameters": {"source": "url", "workflowUrl": "https://example.invalid/wf.json"}},
+    {"name": "Old agent", "type": "@n8n/n8n-nodes-langchain.agent", "typeVersion": 1.7, "position": [1248, 0], "parameters": {}},
+    {"name": "Community", "type": "n8n-nodes-example.thing", "typeVersion": 1, "position": [1456, 0], "parameters": {}}
+  ],
+  "connections": {
+    "Every hour": {"main": [[{"node": "Old function", "type": "main", "index": 0}]]},
+    "Old function": {"main": [[{"node": "Is it set", "type": "main", "index": 0}]]},
+    "Is it set": {"main": [[{"node": "Paired", "type": "main", "index": 0}], [{"node": "Eval", "type": "main", "index": 0}]]}
+  },
+  "settings": {}
+}

@@ -4,6 +4,7 @@
 Construction-time verification for canvas documentation, no render needed.
 
 ERROR (exit 1):
+  UNDOCUMENTED CANVAS the workflow has nodes, no sticky and no canvas group
   STICKY OVERLAP      two stickies collide side by side (nesting is a warn)
   TRUNCATION          sticky height < estimated text height (text clips)
   HEADER COLLISION    a node sits in a zone's title/body band
@@ -143,6 +144,10 @@ def main():
     stickies = [n for n in nodes if is_sticky(n)]
     regular = [n for n in nodes if not is_sticky(n)]
     errors, warns, infos = [], [], []
+
+    # a bare canvas: nothing documents it
+    if regular and not stickies and not wf.get("nodeGroups"):
+        errors.append(f"UNDOCUMENTED CANVAS: {len(regular)} node(s), no sticky and no canvas group")
 
     # sticky vs sticky
     for i in range(len(stickies)):

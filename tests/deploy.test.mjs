@@ -92,7 +92,7 @@ beforeEach(() => {
   kit = mkdtempSync(join(tmpdir(), 'kit-'));
   mkdirSync(join(kit, 'scripts'), { recursive: true });
   mkdirSync(join(kit, 'workflows', 'dev'), { recursive: true });
-  for (const f of ['lib.mjs', 'organize.mjs', 'lint-workflow.mjs', 'validate.mjs', 'deploy.mjs']) writeFileSync(join(kit, 'scripts', f), readFileSync(join(TOOLS, f)));
+  for (const f of ['lib.mjs', 'organize.mjs', 'lint-workflow.mjs', 'node-policy.mjs', 'validate.mjs', 'deploy.mjs']) writeFileSync(join(kit, 'scripts', f), readFileSync(join(TOOLS, f)));
   state = { workflows: [], folders: [], tags: [], dropWires: false };
   calls = [];
 });
@@ -220,4 +220,14 @@ test('two live workflows with the file name is a stop, not a guess', async () =>
   assert.equal(r.code, 1);
   assert.match(r.out, /2 live workflows are named "Order intake" \(wfA, wfB\)/);
   assert.deepEqual(writes(), []);
+});
+
+test('the node policy gate stops a community node without an exception', async () => {
+  const wf = WF();
+  wf.nodes.push({ id: 'c1', name: 'LegacyErp', type: 'n8n-nodes-acme-erp.acmeErp', typeVersion: 1, position: [600, 0], parameters: {} });
+  const r = await run([writeWf(wf)]);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /nodes {4}FAILED/);
+  assert.match(r.out, /community-node/);
+  assert.deepEqual(calls, []);
 });

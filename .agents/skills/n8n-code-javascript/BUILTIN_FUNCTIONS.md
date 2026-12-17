@@ -38,12 +38,12 @@ n8n's source comment explains why: *"these rely on checking the credentials from
 
 ### `$env` may be blocked
 
-`$env` is gated by **`N8N_BLOCK_ENV_ACCESS_IN_NODE`**. When set to `true` (a common production hardening), any reference to `$env.SOMETHING` throws. Since you can't tell from inside the Code node whether it's enabled, **don't rely on `$env` for portable skills** — treat secrets as a credential concern (HTTP Request node) rather than a Code-node concern.
+`$env` is gated by **`N8N_BLOCK_ENV_ACCESS_IN_NODE`**. It is blocked by default: on n8n 2.44.2 and 3.4.1 with the variable unset, any reference to `$env.SOMETHING` throws "access to env vars denied". Only `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` allows it. Since you can't tell from inside the Code node whether it's enabled, **don't rely on `$env` for portable skills** — treat secrets as a credential concern (HTTP Request node) rather than a Code-node concern.
 
 ### `require()` is gated by allowlists
 
 ```javascript
-// May throw "Cannot find module 'crypto'" — depends on env vars
+// Throws "Module 'crypto' is disallowed" unless allowlisted (2.44.2 and 3.4.1)
 const crypto = require('crypto');
 ```
 
@@ -743,7 +743,7 @@ return [{
 
 ### crypto Module
 
-> **Gated**: `require('crypto')` only works if `N8N_RUNNERS_ALLOWED_BUILT_IN_MODULES` (or legacy `NODE_FUNCTION_ALLOW_BUILTIN`) includes `crypto` (or is `*`). On default installs it throws "Cannot find module 'crypto'". For hashing you control, prefer doing it before reaching the Code node, or — if you must — verify your instance's config first.
+> **Gated**: `require('crypto')` only works if `N8N_RUNNERS_ALLOWED_BUILT_IN_MODULES` (or legacy `NODE_FUNCTION_ALLOW_BUILTIN`) includes `crypto` (or is `*`). On default installs it throws "Module 'crypto' is disallowed" (2.44.2 and 3.4.1). For hashing you control, prefer doing it before reaching the Code node, or — if you must — verify your instance's config first.
 
 ```javascript
 const crypto = require('crypto');

@@ -106,7 +106,7 @@ The Code-node sandbox, helpers, and execution modes are the domain of **n8n-code
 
 ## Keeping binary alive across transforms
 
-JSON-only nodes — Edit Fields (Set), Code, IF, and others — can drop the `$binary` slot from their output. The workflow validates clean and runs without error; the file just isn't there downstream when the email node goes to attach it.
+JSON-only nodes — Edit Fields (Set), Code, IF, and others — can drop the `$binary` slot from their output. On 2.44.2 and 3.4.1, Edit Fields 3.4 with default options and a Code node that returns only `json` dropped it; If 2.2 kept a downloaded file on its true output, so verify an IF on the target version. The workflow validates clean and runs without error; the file just isn't there downstream when the email node goes to attach it.
 
 Two ways to keep it:
 
