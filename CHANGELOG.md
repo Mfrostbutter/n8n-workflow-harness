@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-17
+
+Skill and toolkit work from the last four weeks of field use, merged in.
+
+- **Two new skills.** `n8n-native-nodes-first`: the node ladder (dedicated
+  node, HTTP Request on a predefined credential, native transform, Code, a
+  community node only with a recorded exception) and the exception record in
+  the workflow JSON or `deploy/node-policy.json`. `n8n-version-testbed`: a
+  throwaway n8n of an exact version on Podman or Docker, a labelled run on it,
+  node types per version, the 2.x to 3.x workflow check. 28 skills.
+- **`scripts/node-policy.sh`**, Node built-ins only: a community node without
+  an exception, an HTTP Request to a host a native node covers, an HTTP call
+  from a Code node. `deploy.sh` runs it as a gate after `validate`, and the
+  guard asks before an MCP write that carries a community node type.
+  AGENTS.md rule 10.
+- **n8n 3.x.** `n8n-upgrade-plan/V3.md` (the 2.x to 3.x plan), and every
+  skill re-checked against throwaway 2.44.2 and 3.4.1 instances on
+  2026-11-29. On 2.x and 3.x an editor Save is a draft and only Publish goes
+  live; a public API `PUT` on an active workflow is live at once (the old
+  activation-cache text was 1.x). `/activate` on a sub-workflow-only trigger
+  works there. A Code task stops after `N8N_RUNNERS_TASK_TIMEOUT` (60 s on 3,
+  300 s before).
+- **Promotions: the CLI pin is per instance.** `/promotions/connections` on
+  2.44.2 (`@n8n/cli` 0.24.0), `/promotions/environments` on 2.48.6 and 3.4.1
+  (0.27.0); `package import` from one CLI is rejected by the other line. The
+  skill keeps the 2.48.6 round trip and adds the 2.44 command map and a
+  hotfix section: an urgent fix runs every step of the agreed path.
+- **Ten vendored pack skills carry local corrections** from those runs;
+  `ATTRIBUTION.md` lists them and says what a refresh does to them.
+- `n8n-gotchas`: a seed Set node that multiplies with every table it follows,
+  version notes on inline object literals, re-check results, and the probe
+  scripts behind them. `n8n-workflow-map`: rows compacted on the map,
+  `--source-prefix`, sentence-boundary cuts.
+
 ## 2026-11-19
 
 - Tested on n8n 2.48.6 with `@n8n/cli` 0.27.0: `package export` works for a

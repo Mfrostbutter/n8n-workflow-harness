@@ -26,9 +26,9 @@ The default for anything beyond one node. Any workflow becomes a tool with typed
 
 The canonical n8n way to build agent capabilities. → **SUBWORKFLOW_AS_TOOL.md**
 
-### 3. HTTP Request Tool (`@n8n/n8n-nodes-langchain.toolHttpRequest`)
+### 3. HTTP Request Tool (`n8n-nodes-base.httpRequestTool`)
 
-A wrapper around the HTTP Request node exposing its parameters to the agent.
+A wrapper around the HTTP Request node exposing its parameters to the agent. On n8n 3 the older `@n8n/n8n-nodes-langchain.toolHttpRequest` is removed (gone from the 3.4.1 image, present in 2.44.2); `n8n-nodes-base.httpRequestTool` (versions 3 to 4.5) is in the editor's node list on both.
 
 - **Pros**: any HTTP API becomes a tool with one node.
 - **Cons**: HTTP only. Auth/retry/error handling are yours to wire.
@@ -132,15 +132,27 @@ Selection process the model runs every turn:
 
 **Bad names and descriptions cause bad selection — usually silently.** The model just doesn't call your tool, or calls a different one with garbage parameters. No error.
 
-### Names: verb-first and specific
+### Names: PascalCase, verb-first, specific
+
+The tool name the model sees **is the node name**. `toolWorkflow` at typeVersion
+2.2 dropped the separate `name` parameter, and n8n sanitises whatever is left to
+letters, numbers and underscores. A name with spaces gets rewritten in transit, so
+what the model reads is not what you typed. PascalCase survives untouched.
 
 | Good | Bad | Why |
 |---|---|---|
-| `Search customer database` | `query` / `tool1` | Generic names say nothing |
-| `Generate image with Veo` | `imageGen` | Which generator? |
-| `Edit existing image` | `edit` | Edit what? |
-| `Send Slack message to channel` | `slack` | Name the action, not just the surface |
-| `Lookup user by email` | `getUser` | Lookup how? |
+| `SearchCustomerDatabase` | `query` / `tool1` | Generic names say nothing |
+| `GenerateImageWithVeo` | `imageGen` | Which generator? |
+| `EditExistingImage` | `edit` | Edit what? |
+| `SendSlackMessageToChannel` | `slack` | Name the action, not just the surface |
+| `LookupUserByEmail` | `getUser` | Lookup how? |
+| `QueryGovernedBusinessData` | `Query governed business data` | Spaces get sanitised; you no longer control the name |
+
+Acronyms are treated as words: `CallCrmApi`, not `CallCRMAPI`. Full convention in
+**n8n-workflow-patterns**, Node naming.
+
+PascalCase constrains the shape, not the descriptiveness. A tool still needs to
+say what it does; `Data` is as useless as `tool1`.
 
 ### Descriptions: three parts
 

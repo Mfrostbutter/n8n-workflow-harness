@@ -297,7 +297,7 @@ return $input.item.body;
 ```javascript
 {
   responseMode: "onReceived",
-  responseCode: 200
+  options: { responseCode: { values: { responseCode: 200 } } }  // Webhook 2.x; a top-level responseCode exists only on 1 and 1.1
 }
 ```
 

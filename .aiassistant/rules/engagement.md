@@ -33,7 +33,7 @@ credentials.
 
 ## Non-negotiables
 
-1. **Load the skill before the action, not after it fails.** Twenty-five
+1. **Load the skill before the action, not after it fails.** Twenty-eight
    skills live in `.agents/skills/` (Claude Code reads them through
    `.claude/skills/`: links, or copies on Windows). `using-n8n-mcp-skills` is
    the router. Invoke the matching
@@ -92,10 +92,19 @@ credentials.
    decision the operator records as `N8N_PLACEMENT_FOLDERS=skip` in `.env`,
    never a retry.
 
+10. **Native nodes first.** A workflow is built from the nodes n8n ships: the
+   dedicated node, then HTTP Request on a predefined credential, then a native
+   transform, then Code. A community or custom node only with an exception
+   recorded in `nodePolicy.exceptions` in the JSON or in
+   `deploy/node-policy.json`, naming a reason and an approver.
+   `./scripts/node-policy.sh` checks it, `deploy.sh` refuses without it, and
+   the guard asks before an MCP write that carries a community node type.
+   `n8n-native-nodes-first` has the ladder.
+
 ## Working order for any change
 
     drift-check → export-all + commit → change on dev → validate →
-    get_workflow and read connections → organize place → execute →
+    get_workflow and read connections → node-policy → organize place → execute →
     verify the execution → lint-workflow → promote through the agreed path →
     verify again on the target
 
@@ -123,6 +132,7 @@ editor.
 | `./scripts/export-all.sh [env]` | Before every change. The rollback point |
 | `./scripts/validate.sh <file>` | Before every deploy: structure |
 | `./scripts/deploy.sh <file> [env] [--confirm]` | One workflow to one instance over the public API, gates first, read back after. Dev, and community edition instances that have no promotion path; `--confirm` and the guard's question outside dev |
+| `./scripts/node-policy.sh <file or dir>` | Before every deploy: community nodes without an exception, HTTP Request to a host a native node covers, HTTP calls from Code. `deploy.sh` runs it as a gate |
 | `./scripts/lint-workflow.sh <file or dir>` | Before every promotion: environment literals, nameless credentials, `$env`, tags, placement, error workflow; prints the credentials and variables the target needs |
 | `./scripts/organize.sh audit\|place\|credentials\|tables\|project` | What sits where, and fixing it: untagged and personal-project workflows, credential and data table scope, batch placement, credential transfer, table copies |
 | `./scripts/secret-map.sh check\|sync\|rotate\|verify\|ids` | Credentials from the secret manager by name: `check` the map against the manager and the target's schemas, `sync` creates what is missing in its project, `verify` before a hand-over. Run under `infisical run` |

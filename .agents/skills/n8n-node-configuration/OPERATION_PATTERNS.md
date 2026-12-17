@@ -321,7 +321,7 @@ Popular for email automation
 {
   "resource": "message",
   "operation": "send",
-  "to": "user@example.com",
+  "sendTo": "user@example.com",
   "subject": "Hello from n8n",
   "message": "This is the email body"
 }
@@ -332,7 +332,7 @@ Popular for email automation
 {
   "resource": "message",
   "operation": "send",
-  "to": "={{$json.email}}",
+  "sendTo": "={{$json.email}}",
   "subject": "Order Confirmation #{{$json.orderId}}",
   "message": "Dear {{$json.name}},\n\nYour order has been confirmed.\n\nThank you!",
   "options": {

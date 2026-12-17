@@ -76,7 +76,7 @@ Access environment variables:
 {{$env.DATABASE_URL}}
 ```
 
-**Warning**: Some n8n instances have `N8N_BLOCK_ENV_ACCESS_IN_NODE` enabled, which blocks `$env` access entirely. If `$env` returns errors, use alternative approaches:
+**Warning**: `$env` is blocked by default: on n8n 2.44.2 and 3.4.1 with no setting changed, `{{$env.HOME}}` fails with "access to env vars denied". It works only where the instance sets `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`. If `$env` returns errors, use alternative approaches:
 - Store values in credentials instead
 - Use a Set node with manually entered values
 - Pass values through webhook query parameters

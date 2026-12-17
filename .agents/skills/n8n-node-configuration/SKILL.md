@@ -495,7 +495,7 @@ n8n_update_partial_workflow({
 Some misconfigurations pass `validate_node` and `validate_workflow` clean, run without error, and quietly do the wrong thing — `get_node` shows the fields exist but not what happens when you omit them. The high-frequency ones:
 
 - **Switch** — no `options.fallbackOutput` ⇒ unmatched items silently dropped.
-- **Merge** — `numberOfInputs` defaults to 2 (extra sources drop); `useDataOfInput` is 1-indexed vs the 0-indexed `connections.<src>.main[idx]` slot (`useDataOfInput: "N"` → `main[N-1]`).
+- **Merge** — `numberInputs` defaults to 2 (extra sources drop); `useDataOfInput` is 1-indexed vs the 0-indexed `connections.<src>.main[idx]` slot (`useDataOfInput: "N"` → `main[N-1]`).
 - **Database** — `{{ }}` interpolation into `parameters.query` is SQL injection; use `$1/$2` placeholders + `options.queryReplacement`.
 - **Slack** — Block Kit must be wrapped `={{ { "blocks": ... } }}` or it posts as plain text.
 - **Webhook / Respond** — `responseCode` defaults to 200 even on error branches.

@@ -31,7 +31,7 @@ Set on **main and every worker** (the `x-n8n` anchor applies them to both):
 - **`N8N_ENCRYPTION_KEY` — identical everywhere.** Workers decrypt credentials to run nodes;
   a mismatched key means workers can't decrypt and executions fail. The anchor sets it once
   from `.env`; never override it per-service.
-- `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true` — even "Test workflow" runs go to workers.
+- `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true` — even "Test workflow" runs go to workers. Before n8n 3 only. On n8n 3 manual executions always go to workers in queue mode and the 3.4.1 image lists the variable as safe to remove.
 
 The **main** additionally gets the public-URL vars (`N8N_HOST`, `WEBHOOK_URL`,
 `N8N_EDITOR_BASE_URL`, `N8N_PROTOCOL=https`, `N8N_PROXY_HOPS=1`, `N8N_SECURE_COOKIE=true`) —

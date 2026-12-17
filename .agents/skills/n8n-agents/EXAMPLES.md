@@ -10,6 +10,8 @@ For the architecture these fit into, see **CHAT_AGENT_PATTERNS.md**.
 
 A reusable agent sub-workflow: `chatInput` + `threadId` in, agent output out. Memory keyed on `threadId`, native tools, a sub-agent tool, and Block Kit structured output with an autoFix fixer model. This is the "brain" called by the shell.
 
+The web-search tool here (`@tavily/n8n-nodes-tavily.tavilyTool`) is a community node, not shipped with n8n. On n8n 3 unverified community packages do not load by default (`unverifiedEnabled` is false in the 3.4.1 image, true in 2.44.2), so it needs to be a verified package or the instance needs `N8N_UNVERIFIED_PACKAGES_ENABLED=true`, and a node-policy exception (`n8n-native-nodes-first`). Whether this package is verified was not checked.
+
 ```json
 {
   "name": "Chat agent core",

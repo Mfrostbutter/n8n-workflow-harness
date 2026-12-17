@@ -9,7 +9,8 @@
 // ask   (Claude Code, Codex, Copilot: permissionDecision "ask"; Cursor and
 //       Devin: deny, since they cannot ask): deploy or promote to staging or
 //       prod, promotion apply, source-control pull, CLI activate, and any
-//       workflow write while N8N_API_URL equals N8N_API_URL_PROD.
+//       workflow write while N8N_API_URL equals N8N_API_URL_PROD, and a workflow
+//       write that carries a node type n8n does not ship (n8n-native-nodes-first).
 // skill gate: a workflow write that carries a Code, Code Tool or AI Agent node
 //       is denied until the matching skill (n8n-code-javascript, n8n-code-python,
 //       n8n-code-tool, n8n-agents) was loaded in this session, by the Skill tool
@@ -30,6 +31,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { communityTypes } from './node-policy.mjs';
 
 const ARCHIVE = 'Archive, do not delete: export-all and commit, deactivate, rename with an ARCHIVED- prefix (archive_workflow or n8n_update_partial_workflow). Deletion is a separate decision made later.';
 const DENY_TOOL = /(^|__|-)(n8n_delete_workflow|delete_workflow|delete_data_table(_column)?|delete_agent)$/;
@@ -172,6 +174,10 @@ function decideOne({ tool, input, command }) {
   if (DENY_TOOL.test(tool)) return ['deny', ARCHIVE];
   if (DENY_ACTIONS[short] && DENY_ACTIONS[short].includes(String(input.action ?? ''))) return ['deny', ARCHIVE];
   if (ASK_TOOL_ON_PROD.test(tool) && onProd()) return ['ask', 'N8N_API_URL is the production URL. A build-session write to prod is not the promotion path. Confirm, or point the session at dev.'];
+  if ((WRITE_TOOL.test(tool) || /(^|__|-)n8n_deploy_template$/.test(tool))) {
+    const types = communityTypes(input);
+    if (types.length) return ['ask', `This write carries ${types.join(', ')}, a node type n8n does not ship. Native nodes first (n8n-native-nodes-first): name the recorded exception that covers it, or go back to a native node.`];
+  }
   const clauses = splitShell(command);
   for (const clause of clauses) for (const [rx, msg] of DENY_CMD) if (rx.test(clause)) return ['deny', msg];
   for (const clause of clauses) for (const [rx, msg] of ASK_CMD) if (rx.test(clause)) return ['ask', msg];

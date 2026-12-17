@@ -11,7 +11,7 @@ This guide covers the **top 5 error patterns** encountered in n8n Code nodes. Un
 **Error frequency (roughly ordered)**:
 1. Empty Code / Missing Return - the dominant error n8n itself rejects
 2. Expression Syntax used as Code - `{{ }}` written where JavaScript belongs
-3. Return Shape - primitive/`null` returns (bare objects auto-wrap)
+3. Return Shape - primitive/`undefined` returns (bare objects auto-wrap)
 4. Broken Strings / Escaping - unbalanced quotes/brackets throw a JS syntax error
 5. Missing Null Checks - common runtime error
 
@@ -24,7 +24,7 @@ This guide covers the **top 5 error patterns** encountered in n8n Code nodes. Un
 **What Happens**:
 - Workflow execution fails
 - Next nodes receive no data
-- Error: "Code cannot be empty" or "Code must return data"
+- Error: "Unknown error" for an empty code field, "Code doesn't return items properly" for code without a return (n8n 2.44.2 and 3.4.1)
 
 ### The Problem
 
@@ -221,7 +221,7 @@ return [{
 
 **What actually happens** — n8n is more forgiving than the old advice implied:
 - In *Run Once for All Items* mode, n8n **auto-normalizes** a single bare object, or an array of bare objects, by wrapping each under a `json` property. So these run.
-- What genuinely fails, with "Code doesn't return items properly", is returning a **primitive** (string/number/boolean) or **`null`/`undefined`** — there is nothing to wrap.
+- What genuinely fails, with "Code doesn't return items properly", is returning a **primitive** (string/number/boolean) or **`undefined`** — there is nothing to wrap. `return null` does not fail: the node succeeds with zero items and nothing downstream runs (n8n 2.44.2 and 3.4.1).
 
 (n8n-mcp ≥ 2.63.0 no longer errors "Return value must be an array of objects" on a bare-object return; the earlier claim contradicted n8n's auto-wrap behavior.)
 
@@ -257,7 +257,10 @@ return "processed";
 ```
 
 ```javascript
-// ❌ FAILS: null / undefined — no items to pass on
+// ❌ FAILS: undefined has no items to pass on
+return undefined;
+
+// ⚠️ Does not fail: null gives zero items, nothing downstream runs
 return null;
 ```
 
@@ -315,7 +318,7 @@ if (shouldProcess) {
 - [ ] Return value is an **array** `[...]` (canonical — preferred)
 - [ ] Each array element has a **`json` property**
 - [ ] Structure is `[{json: {...}}]` or `[{json: {...}}, {json: {...}}]`
-- [ ] Not a primitive (string/number/boolean) or `null`/`undefined` — those are the shapes that actually fail
+- [ ] Not a primitive (string/number/boolean) or `undefined` — those are the shapes that actually fail (`null` gives zero items)
 
 ### Common Scenarios
 
@@ -354,7 +357,7 @@ return {total};
 // ✅ CORRECT
 return [];
 
-// ❌ FAILS — null has no items to pass on
+// ⚠️ null does not fail, but it gives zero items and nothing downstream runs
 return null;
 ```
 
@@ -689,15 +692,15 @@ const data = await this.helpers.httpRequest({
 
 ## Error #7: $env is not defined / Cannot access $env
 
-**Frequency**: Common in hardened production instances
+**Frequency**: Common; `$env` is blocked by default
 
 **What Happens**:
-- Error: `$env is not defined` or `ReferenceError: $env is not defined`
-- Code looks correct, runs fine on dev instance, throws in production
+- Error: "access to env vars denied" (n8n 2.44.2 and 3.4.1)
+- Code looks correct, runs on an instance that sets `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, throws on a default one
 
 ### The Problem
 
-`$env` access is gated by the **`N8N_BLOCK_ENV_ACCESS_IN_NODE`** environment variable. When set to `true` (a common production hardening setting), `$env` is removed from the Code node sandbox entirely. This is increasingly the default in security-conscious deployments.
+`$env` access is gated by the **`N8N_BLOCK_ENV_ACCESS_IN_NODE`** environment variable. When it is `true`, any `$env` reference fails. It is blocked by default: on 2.44.2 and 3.4.1 with the variable unset, `$env.HOME` failed with "access to env vars denied". Only an instance that sets it to `false` allows `$env`.
 
 ```javascript
 // ❌ Throws if N8N_BLOCK_ENV_ACCESS_IN_NODE=true
@@ -737,7 +740,7 @@ Use this checklist before deploying Code nodes:
 - [ ] All code paths return data
 
 ### Return Format
-- [ ] Returns items, not a primitive/`null`
+- [ ] Returns items, not a primitive/`undefined`/`null`
 - [ ] Canonical shape `[{json: {...}}]` (bare objects auto-wrap, but be explicit)
 
 ### Syntax
@@ -765,17 +768,17 @@ Use this checklist before deploying Code nodes:
 
 | Error Message | Likely Cause | Fix |
 |---------------|--------------|-----|
-| "Code cannot be empty" | Empty code field | Add meaningful code |
-| "Code must return data" | Missing return statement | Add `return [...]` |
-| "Code doesn't return items properly" | Returned a primitive (string/number) or `null` | Return `[{json:{...}}]` (objects/arrays auto-wrap; primitives don't) |
+| "Unknown error" | Empty code field | Add meaningful code |
+| "Code doesn't return items properly" | Missing return statement | Add `return [...]` |
+| "Code doesn't return items properly" | Returned a primitive (string/number) or `undefined` | Return `[{json:{...}}]` (objects/arrays auto-wrap; primitives don't) |
 | "Not all items have a json key" | Mixed return — some items wrapped, some bare | Wrap every item: `{json: {...}}` |
 | "Expression syntax {{...}} is not valid in Code nodes" / "Unexpected token" | `{{ }}` written as code (not inside a string) | Use JavaScript: `$json.x` or `` `${$json.x}` `` |
 | "Cannot read property X of undefined" | Missing null check | Use optional chaining `?.` |
 | "Cannot read property X of null" | Null value access | Add guard clause or default |
 | "Unexpected end of input" | Unbalanced quotes/brackets in your JS | Escape strings or use backtick template literals |
 | "UnsupportedFunctionError ... httpRequestWithAuthentication" | Auth helper blocked in task runner | Use HTTP Request node + credential, or sub-workflow pattern (Error #6) |
-| "$env is not defined" | `N8N_BLOCK_ENV_ACCESS_IN_NODE=true` | Route secrets through credentials, not `$env` (Error #7) |
-| "Cannot find module 'crypto'" | `require()` allowlist not set | Move logic out of Code node, or set `N8N_RUNNERS_ALLOWED_BUILT_IN_MODULES` |
+| "access to env vars denied" | `$env` is blocked by default (`N8N_BLOCK_ENV_ACCESS_IN_NODE` not set to `false`) | Route secrets through credentials, not `$env` (Error #7) |
+| "Module 'crypto' is disallowed" | `require()` allowlist not set | Move logic out of Code node, or set `N8N_RUNNERS_ALLOWED_BUILT_IN_MODULES` |
 
 ---
 
@@ -838,14 +841,14 @@ console.log('Input structure:', JSON.stringify(items[0], null, 2));
 **Top 7 Errors to Avoid**:
 1. **Empty code / missing return** - Always return data
 2. **Expression syntax as code** - Use JavaScript, not `{{ }}` (in-string `{{ }}` is just literal text)
-3. **Return shape** - prefer `[{json: {...}}]`; primitives/`null` fail (bare objects auto-wrap)
+3. **Return shape** - prefer `[{json: {...}}]`; primitives/`undefined` fail, `null` gives zero items (bare objects auto-wrap)
 4. **Broken strings** - unbalanced quotes/brackets throw a JS syntax error; escape or use template literals
 5. **Missing null checks** - Use optional chaining `?.`
 6. **`httpRequestWithAuthentication` blocked** - Use HTTP Request node + credential
 7. **`$env` blocked** - Route secrets through credentials, not env access
 
 **Quick Prevention**:
-- Prefer the canonical `[{json: {...}}]` return; never return a primitive or `null`
+- Prefer the canonical `[{json: {...}}]` return; never return a primitive, `undefined` or `null`
 - Write JavaScript — don't put `{{ }}` where code belongs
 - Check for null/undefined before accessing
 - Test with empty and invalid data

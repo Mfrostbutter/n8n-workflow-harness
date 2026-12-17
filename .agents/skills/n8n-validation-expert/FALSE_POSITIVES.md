@@ -251,13 +251,13 @@ This is never a hard error — error-handling *style* does not block execution o
 
 **✅ Low-Volume Workflows**
 ```javascript
-// Runs once per day
+// Runs once per day (the Cron node is removed on n8n 3; Schedule Trigger covers it on 2.x and 3.x)
 {
   "trigger": {
-    "type": "n8n-nodes-base.cron",
+    "type": "n8n-nodes-base.scheduleTrigger",
+    "typeVersion": 1.2,
     "parameters": {
-      "mode": "everyDay",
-      "hour": 9
+      "rule": { "interval": [{ "field": "days", "triggerAtHour": 9 }] }
     }
   },
   "nodes": [{

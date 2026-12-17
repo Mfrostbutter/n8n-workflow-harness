@@ -50,7 +50,7 @@ Pull the workflow first, then walk the list top to bottom. For each item, inspec
 - [ ] **User input interpolated into a query string.** Any DB node with `{{ ... }}` inside `parameters.query` — n8n substitutes it into the SQL *before* the driver binds parameters, so it's an injection vector. Use `$1, $2` placeholders + `parameters.options.queryReplacement` (Postgres/MySQL); object filters for Mongo. → **n8n-node-configuration** → [NODE_FAMILY_GOTCHAS.md](../n8n-node-configuration/NODE_FAMILY_GOTCHAS.md) (Database)
 
 ### Connection bugs (valid but broken)
-- [ ] **Merge with 3+ sources but `numberOfInputs` still 2.** Third source silently drops. → **n8n-node-configuration** → NODE_FAMILY_GOTCHAS.md (Merge)
+- [ ] **Merge with 3+ sources but `numberInputs` still 2.** Third source silently drops. → **n8n-node-configuration** → NODE_FAMILY_GOTCHAS.md (Merge)
 - [ ] **Merge index off-by-one.** `parameters.useDataOfInput` is 1-indexed; the wire sits at `connections.<source>.main[N-1]`. Mismatch passes through the wrong source silently. Verify with `n8n_get_workflow`. → **n8n-node-configuration** → NODE_FAMILY_GOTCHAS.md (Merge)
 - [ ] **Error output enabled but unwired, or wired but not enabled.** If `parameters.onError` is `continueErrorOutput` but the node's error output is empty, failed items are silently dropped; if a node feeds an error branch but `onError` isn't set, the branch is unreachable and a failure halts the workflow. `validate_workflow` now surfaces both as warnings (n8n-mcp ≥ 2.63.0), but neither flips `valid:false`, so this stays a review item. **Locate the error output by node type**: it is the *last* `main[]` slot after the node's natural outputs — `main[1]` on a single-output node like HTTP Request, but `main[2]` on an IF (whose `main[1]` is the normal false branch) and similarly on Switch/Split In Batches. Don't mistake a wired second branch on a multi-output node for an unwired error output. → **n8n-validation-expert**
 
@@ -145,7 +145,7 @@ MUST FIX
   - Node `Lookup user`: {{ $json.email }} interpolated into parameters.query. -> NODE_FAMILY_GOTCHAS.md (Database)
 
   Connections
-  - Node `Merge customer + Stripe`: 3 sources wired but parameters.numberOfInputs = 2; third drops. -> NODE_FAMILY_GOTCHAS.md (Merge)
+  - Node `Merge customer + Stripe`: 3 sources wired but parameters.numberInputs = 2; third drops. -> NODE_FAMILY_GOTCHAS.md (Merge)
 
 SHOULD FIX
   Set-node antipattern

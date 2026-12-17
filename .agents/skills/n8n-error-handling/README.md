@@ -122,8 +122,8 @@ The workflow-level catch-all.
 
 ### Set the status code on an error Respond (don't leave it 200)
 ```json
-{ "responseCode": 502,
-  "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}" }
+{ "responseBody": "={{ JSON.stringify({ error: 'upstream_error', message: 'External service failed' }) }}",
+  "options": { "responseCode": 502 } }
 ```
 
 ### `onError` values

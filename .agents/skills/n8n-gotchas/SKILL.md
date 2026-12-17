@@ -26,14 +26,49 @@ Things that report success and do nothing.
 
 ### An edit that never reaches the running trigger
 
-**Symptom:** you change a workflow (DB write, API `PUT`, MCP partial update),
-the call returns success, and executions keep running the old logic.
+**Symptom:** you change a workflow, the save or the call returns success, and
+executions keep running the old logic.
 
-**Cause:** n8n caches the workflow JSON at the moment of the **activation
-event**. Executions run from that snapshot. Container restarts do not re-read it.
+**Cause on 2.x and 3.x:** the trigger runs the published version, and the
+change is a draft. The editor's Save writes a draft; only Publish (or
+`/activate`, `/publish`) makes it live. A public API `PUT` on an active
+workflow is live at once, so after a `PUT` the usual cause is an editor save
+that landed on top of it.
 
-**Fix:** deactivate then activate. Verify against a fresh execution, not against
-the write's return code. Full treatment in `n8n-instance-ops`.
+**Cause on 1.x:** n8n cached the workflow JSON at the activation event and ran
+from that snapshot. Restarts did not re-read it.
+
+**Fix:** check `versionId == activeVersionId`; publish if they differ. On 1.x,
+or after a database write, deactivate then activate. Verify against a fresh
+execution, not against the write's return code. Full treatment in
+`n8n-instance-ops`.
+
+**Re-checked 2026-11-29 on 2.44.2 and 3.4.1:** `PUT` on an active workflow was
+served on the next call; an editor save was not served until `/activate`. The
+1.x behaviour was not re-run.
+
+### An API edit that an open editor tab silently reverts
+
+**Symptom:** you `PUT` a workflow (or use an MCP partial update), the call returns
+success, a read-back confirms the change, and the next run executes the old code
+anyway. Read the workflow again and your edit is gone.
+
+**Cause:** the editor is a competing writer, not a view. A browser tab holding the
+workflow keeps its own full copy in memory, and saving or pressing Test pushes that
+whole copy back, including nodes you never touched. Whoever writes last wins, and
+the tab wins by default because the human is still clicking.
+
+**Fix:** do not write over the API while the workflow is open in a tab. If you must,
+have the human hard-reload the tab afterwards and confirm the changed node body by
+eye before running. Compare `updatedAt` and `versionId` before and after: an
+`updatedAt` **later than the failing execution** is the tell that a browser save
+landed on top of you.
+
+**Observed 2026-08-26 on 2.35.5:** one Code node was fixed over the API three times
+and reverted twice by the same open tab. A node **added** in the same edit survived,
+because the tab picked it up on a page load, while the edited node body did not. So
+partial survival is normal and makes the revert harder to spot. The fastest exit is
+to hand the human the code and let them paste it in the tab that is winning.
 
 ### An API edit that an open editor tab silently reverts
 
@@ -112,6 +147,11 @@ is not a workaround: the capability then enters the same governed catalogue as
 every other sub-agent, and identity is plumbed by the workflow rather than filled
 in by the model.
 
+**Re-checked 2026-11-29** with `scripts/tool_execute_probe.js`: on 2.44.2 Tool HTTP
+Request 1 and 1.1 and Workflow Tool 1 to 1.3 have `supplyData` only. On 3.4.1 Tool
+HTTP Request is gone from the image, and Workflow Tool 1 to 1.3 still have no
+`execute`. Use Workflow Tool 2.x on both.
+
 ### MCP tag operations that no-op
 
 **Symptom:** `addTag` / `removeTag` returns `success: true`, the tag does not
@@ -164,6 +204,41 @@ inside `{{ }}` break it reliably.
 `={{ $json.payload }}`. For flat HTTP bodies use `specifyBody: "keypair"` with
 one simple expression per field. Spacing the braces does not fix it.
 
+**Version note (2026-10-21, n8n 2.35.5):** inline object literals, `|| {}`,
+`.find(...) || {}` and arrow IIFEs `(s => ({...}))(x)` inside `{{ }}` evaluated
+correctly in Edit Fields (manual and JSON mode), If and Switch conditions
+across a 19-workflow build over many golden runs. Treat the
+breakage above as version-specific; verify on the target version before
+reaching for a Code node, and keep `}}` out of the literal (two closing
+braces end the expression early).
+
+**Re-checked 2026-11-29 on 2.44.2 and 3.4.1:** an inline object literal, `|| {}`,
+`.find(...) || {}`, an arrow IIFE and a bare `undefined` all evaluated correctly in
+Edit Fields, one pass each. The breakage has not reproduced on any version run
+since 2.35.5.
+
+### A seed Set node that multiplies with every table it follows
+
+**Symptom:** a seed workflow (Edit Fields holding rows as JSON, Split Out,
+Data Table upsert, then the next table) gets slower with each table added,
+and finally hangs the instance: CPU climbs, memory climbs, the webhook times
+out, the container is OOM-killed with nothing in the log but "Last session
+crashed".
+
+**Cause:** an Edit Fields node runs once per incoming item, JSON mode
+included. The upsert before it emits one item per row it wrote, so the next
+table's rows are emitted once per previous row: 4 markets × 13 codes × 20
+prompts × 4 × 8 upserts. A Code node in "run once for all items" mode never
+had this problem, which is why the conversion to native nodes exposed it.
+
+**Fix:** set **Execute Once** (`executeOnce: true`) on every node that
+produces a fixed list regardless of its input, or branch each table from the
+trigger instead of chaining them. Seen 2026-10-21 on a 2.35.5 lab while
+replacing the Code seed nodes of a customer build; the earlier chained
+seed had already been writing 1040 prompt upserts per run without anyone
+noticing. Re-checked 2026-11-29 on 2.44.2 and 3.4.1: unchanged. A two-row
+list after three items gives six items, and two with Execute Once.
+
 ### `$json` gets replaced by whatever ran last
 
 **Symptom:** a Code node or a Data Loader embeds the wrong object, often an API
@@ -196,19 +271,61 @@ fails on line 1 only.
 
 ---
 
+### Compare Datasets marks every pair "different" when the key fields have different names
+
+**Symptom:** Compare Datasets matched on `invoice_id` (A) and `invoice_ref` (B)
+pairs every item correctly, yet the Same output is empty and every pair lands in
+Different, with `amount` and `currency` sitting in `same` and the two key fields in
+`different` (`invoice_id: {inputA: "INV-1001", inputB: null}`).
+
+**Cause:** the node removes the match keys from the comparison only when both
+sides use the same field name. With different names each side lacks the other's
+key, and a field missing on one side counts as a difference. `skipFields` does
+not help, because the skipped fields are reported separately and never make the
+pair "same".
+
+**Fix:** alias the key to one name at the source (`invoice_ref AS invoice_id` in
+the SELECT, or an Edit Fields before the node) and match `invoice_id` to
+`invoice_id`. Seen on n8n 2.35.5, node version 2.3, on the reconciliation demo
+build of 2026-10-22. Re-checked 2026-11-29 on 2.44.2 and 3.4.1, node version
+2.3: unchanged, the matched pair lands in Different.
+
 ## Activation and triggers
 
 ### A workflow that will not activate
 
 Check, in order: a trigger node missing a required credential (some node types
 block activation outright); a webhook or form **path collision** with another
-workflow (409); an edit made to a path while the workflow was active.
+workflow (409, "There is a conflict with one of the webhooks").
+
+### Two workflows on one webhook path both say active
+
+**Symptom:** two workflows share a webhook path and method, both activations
+returned 200, both read `active: true`, and only one of them ever runs.
+
+**Cause:** the collision check races with the registration of the first
+workflow. Activated with a pause, the second gets the 409 and stays inactive.
+Activated back to back, the second passes the check and never answers.
+
+**Fix:** in a script that activates several workflows, wait about a second
+between calls or call each webhook afterwards. Do not trust `active: true` as
+proof a path is served.
+
+**Seen 2026-11-29 on 2.44.2 and 3.4.1:** no pause, 200 and 200, the first
+workflow answered every call; a pause of 0.3 s or more, 200 then 409.
 
 ### Editing a form or webhook path in place
 
 **Symptom:** the old path still answers, the new one 404s.
 
-**Fix:** deactivate, edit, activate. The registration happens on activation.
+**Cause:** the path edit is an unpublished draft. The registration follows the
+published version.
+
+**Fix:** publish. An API `PUT` on an active workflow moves the path at once.
+
+**Re-checked 2026-11-29 on 2.44.2 and 3.4.1:** after a `PUT` the old path gave
+404 and the new one 200; after an editor save the old path kept answering
+until `/activate`.
 
 ### Form-completion nodes leave the execution in `waiting`
 
@@ -257,7 +374,11 @@ for verifying a data table workflow without a human at the canvas is the same
 temporary Webhook trigger: wire it, activate, `curl` it, then remove it and
 redeploy clean.
 
-**Observed 2026-08-26 on 2.35.5.**
+**Observed 2026-08-26 on 2.35.5.** Re-checked 2026-11-29 on 2.44.2 and 3.4.1:
+unchanged. One more trap on the way there, seen on 3.4.1: next to a running
+server `n8n execute` first stops on `n8n Task Broker's port 5679 is already in
+use`. Give the exec its own port (`env N8N_RUNNERS_BROKER_PORT=5690 n8n execute
+--id=...`) and it reaches the data table error.
 
 ### A polling trigger on its own output folder self-triggers
 
@@ -300,7 +421,9 @@ not after: deleting the copy while the map still points at it silently sends the
 next write to a dead id.
 
 Observed 2026-09-04. Related: sub-workflow references are by id, so a fork also
-means half your callers point at one copy and half at the other.
+means half your callers point at one copy and half at the other. Re-checked
+2026-11-29 on 2.44.2 and 3.4.1: unchanged, the same name posted twice gives two
+ids.
 
 ### A create rejected whole because one node names an unknown credential
 
@@ -318,6 +441,36 @@ diff the credential ids in your payload against what the target actually has;
 note the public API has no credential-list endpoint, so read the ids off an
 existing workflow on that instance instead.
 
+**Re-checked 2026-11-29 on 2.44.2 and 3.4.1: did not reproduce.** On a
+single-user instance a create whose node names a credential id that does not
+exist returned 200 and the workflow was saved. The 400 may need an id that
+exists and belongs to another user or project; that case was not run. So do not
+count on the create failing: a promotion can now land a workflow with a
+dangling credential reference, and the first run is what tells you.
+
+### A sub-workflow refuses `/activate` but publishes over the API
+
+**Symptom:** `POST /api/v1/workflows/{id}/activate` on a workflow whose only
+trigger is Execute Workflow Trigger fails, and the conclusion drawn is that
+sub-workflows can only be published from the container CLI
+(`n8n publish:workflow --id=...`), which drags a `docker exec` or `podman exec`
+into every deploy script.
+
+**Cause:** `/activate` is the deprecated v1 verb and still reasons about
+triggers. `POST /api/v1/workflows/{id}/publish` is the 2.x verb and publishes
+any workflow, sub-workflows included.
+
+**Fix:** publish everything through `/workflows/{id}/publish`; drop the CLI
+path. A caller still cannot be published while it references an unpublished
+sub-workflow, so order the deploy sub-workflows first. Verified 2026-10-21 on
+2.35.5: a publish on an Execute-Workflow-Trigger workflow returned 200 and the
+publish history shows deactivated then activated.
+
+**Re-checked 2026-11-29 on 2.44.2 and 3.4.1: the refusal is gone.** `/activate`
+returns 200 with `active: true` on a workflow whose only trigger is Execute
+Workflow Trigger, and `/publish` returns 200 too. Either verb works there; the
+deploy order (sub-workflows first) still applies.
+
 ### Cloud validates credentials on publish; the CLI does not
 
 **Symptom:** a workflow that published cleanly on a self-hosted or container
@@ -334,7 +487,9 @@ therefore block a whole chain that worked fine on the build instance.
 
 **Fix:** attach the credential, or disable the node so the rest of the chain can
 publish. Either way, "it published on the build instance" is not evidence it will
-publish on the target. Observed 2026-09-04 on 2.35.5 vs Cloud.
+publish on the target. Observed 2026-09-04 on 2.35.5 vs Cloud. Self-hosted side
+re-checked 2026-11-29 on 2.44.2 and 3.4.1: activating over the API with a required
+credential missing still returns 200. The Cloud side was not re-checked.
 
 ### CLI export/import array mismatch
 
@@ -354,6 +509,42 @@ publish on the target. Observed 2026-09-04 on 2.35.5 vs Cloud.
 only, and unknown `settings` keys are rejected.
 
 **Fix:** strip everything else and whitelist `settings` keys before the `PUT`.
+Re-checked 2026-11-29 on 2.44.2 and 3.4.1: unchanged. The `GET` body is refused
+with `request/body/id is read-only`; the four keys alone return 200.
+
+### Data table rows have no `DELETE` on the collection
+
+**Symptom:** `DELETE /api/v1/data-tables/{id}/rows` returns
+`405 DELETE method not allowed`, on the same path where `GET` and `POST` work.
+
+**Cause:** row deletion lives on sub-routes. `DELETE .../rows/clear` empties the
+table. `DELETE .../rows/delete` takes a **required** `filter` query param, by
+design, so that emptying a table has to be the thing you asked for.
+
+**Fix:** `/api/v1/openapi.yml` is served off the instance without auth and is
+that version's own truth about the routes. Read it instead of guessing, which
+also surfaces `dryRun` on the filtered delete. Re-checked 2026-11-29 on 2.44.2
+and 3.4.1: unchanged, the 405 and the unauthenticated `openapi.yml` both.
+
+### A workflow moved into a project runs without its credentials and Data Tables
+
+**Symptom:** `PUT /workflows/{id}/transfer` returns 204, the workflow is active
+in the new project, and the first execution fails: "node does not have access
+to credential", or `Data table with ID '...' could not be found in this
+project`.
+
+**Cause:** credentials and Data Tables are project-scoped like workflows, and
+a transfer moves only the workflow. Credentials have their own transfer
+endpoint; Data Tables have none, and the node binds the table by id.
+
+**Fix:** move the build as a set. Credentials used only by the batch:
+`PUT /credentials/{id}/transfer`. A credential other workflows share: a copy
+created with `projectId`. Data Tables: recreate in the project, copy the rows,
+rebind the node ids, archive the originals. `organize.sh` in the toolkit does
+each step and the deploy gate refuses the workflow until the project can
+reach everything it binds. Full treatment in `n8n-project-organization`.
+Found 2026-10-19 on n8n 2.35.5 when a five-workflow build went 0/5
+on its golden run right after a clean transfer.
 
 ### Data table rows have no `DELETE` on the collection
 
@@ -448,6 +639,45 @@ removals: Python in the Code node moved to external task runners (no in-process
 Pyodide), and MySQL was dropped as a supported n8n database. A workflow that
 "used to work" may be hitting a removal, not a bug.
 
+n8n 3 is the largest such boundary: 37 node types present in 2.44.2 are gone
+in 3.4.1 (Function, Function Item, Item Lists, Cron, Interval, Move Binary Data
+and the legacy OpenAI nodes among them), `$getPairedItem` and the Code node's
+`$evaluateExpression()` are removed, and several defaults change. The list and
+the fix for each are in `n8n-upgrade-plan/V3.md`; `check_workflows.py --v3` in
+`n8n-version-testbed` flags them on files.
+
+---
+
+## Version status
+
+Which entries were re-run on which version. `scripts/recheck.py` runs every row
+marked script against one instance and prints HOLDS or GONE per entry;
+`scripts/tool_execute_probe.js` runs inside the container. Both are meant for a
+throwaway instance from `n8n-version-testbed`. Run them on every new minor and
+update this table and the entry.
+
+| Entry | First seen | 2.44.2 | 3.4.1 | How |
+|---|---|---|---|---|
+| An edit that never reaches the running trigger | 1.x | draft only: `PUT` is live at once, an editor save is not | same | script for the `PUT`; editor save by hand |
+| Two workflows on one webhook path both say active | 2026-11-29 | holds | holds | script |
+| Editing a form or webhook path in place | undated | draft only | draft only | script for the `PUT`; editor save by hand |
+| An API edit that an open editor tab reverts | 2.35.5 | not re-checked | not re-checked | needs a person in the editor |
+| A tool sub-node with `onError` makes the agent invent an answer | 2.35.5 | not re-checked | not re-checked | needs a model run |
+| A tool node with `supplyData` only | 2.35.5 | holds: Tool HTTP Request 1 and 1.1, Workflow Tool 1 to 1.3 | holds for Workflow Tool 1 to 1.3; Tool HTTP Request removed | probe |
+| Object literals inside `{{ }}` break the extender | undated; not on 2.35.5 | did not reproduce | did not reproduce | script |
+| A seed Set node multiplies | 2.35.5 | holds | holds | script |
+| Compare Datasets with different key names | 2.35.5 | holds | holds | script |
+| The CLI cannot run a Data Table node | 2.35.5 | holds | holds, after the broker port clash | script |
+| The workflow API has no upsert | 2026-09-04 | holds | holds | script |
+| A create rejected for an unknown credential | 2026-09-04 | did not reproduce | did not reproduce | script, non-existent id only |
+| A sub-workflow refuses `/activate` | 2.35.5 | gone | gone | script |
+| Publish with a missing credential passes self-hosted | 2.35.5 | holds | holds | script; Cloud side not run |
+| API `PUT` rejects fields it just gave you | undated | holds | holds | script |
+| Data table rows have no `DELETE` on the collection | undated | holds | holds | script |
+| A workflow moved into a project loses credentials and tables | 2.35.5 | not re-checked | not re-checked | needs licensed projects |
+
+Re-run 2026-11-29. Everything not in the table has not been re-run on either.
+
 ---
 
 ## Adding an entry
@@ -455,3 +685,7 @@ Pyodide), and MySQL was dropped as a supported n8n database. A workflow that
 Keep the three-part shape: **symptom** a person would actually type, **cause**,
 **fix**. One entry per behavior. If it belongs to a single skill's domain and is
 not surprising, put it in that skill instead; this file is for the traps.
+
+Say which version it was seen on. If a script can reproduce it without a
+person, a model or a licence, add a check to `scripts/recheck.py` and a row to
+Version status, so the next version answers itself.

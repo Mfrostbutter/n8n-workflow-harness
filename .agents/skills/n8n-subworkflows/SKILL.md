@@ -9,7 +9,7 @@ A sub-workflow is a reusable function. An **Execute Workflow Trigger** declares 
 
 That framing buys you the things functions buy you everywhere: encapsulation, reuse, testability, replaceability. It's the primary reuse mechanism in n8n, and it's badly underused. Without it, the same logic gets copy-pasted across workflows — then a bug gets fixed in two places, the third copy gets missed, and your "identical" copies quietly drift apart.
 
-This skill is about when to reach for a sub-workflow, how to define its input/output contract so callers (and agents) can actually use it, how to call it correctly (`all` vs `each`, blocking vs fire-and-forget), and how to name it so it gets found instead of rebuilt.
+This skill is about when to reach for a sub-workflow, how to define its input/output contract so callers (and agents) can actually use it, how to call it correctly (`once` vs `each`, blocking vs fire-and-forget), and how to name it so it gets found instead of rebuilt.
 
 ---
 
@@ -34,7 +34,7 @@ The trigger has two input modes. **Default to "Define Below"** with explicit typ
 
 Two exceptions, and only two:
 
-- **Binary input.** Typed fields are JSON-only. If the sub-workflow must receive an image/file/PDF, you need passthrough so the `binary` slot flows through.
+- **Binary input.** Typed fields are JSON-only. If the sub-workflow must receive an image/file/PDF, you need passthrough so the `binary` slot flows through. This did not reproduce on 2.44.2 or 3.4.1: a 15 kB file downloaded by HTTP Request reached a Define Below sub-workflow called by Execute Workflow 1.2 intact. The agent-tool call was not run. Verify on the target version before relying on either behaviour.
 - **Zero inputs.** Define Below requires at least one field. A genuinely no-arg operation ("list active credentials", "current count") has nowhere to put an empty schema, so passthrough is the only option.
 
 Outside those two cases, passthrough is a bug. See "Inputs and outputs as a contract" below.
@@ -137,12 +137,14 @@ Shape the output with a final **Set / Edit Fields** node, named `Return` or `Ret
 
 Two settings on the caller's **Execute Workflow** node decide how the sub-workflow runs.
 
-### `mode`: `all` vs `each`
+### `mode`: `once` vs `each`
 
 | `mode` | Sub-workflow runs | Items per run |
 |---|---|---|
-| `all` (default) | once | all N items (flowing per-item through nodes as usual) |
+| `once` (default, "Run once with all items") | once | all N items (flowing per-item through nodes as usual) |
 | `each` | N times | exactly one item per run |
+
+The node's values are `once` and `each` on 2.44.2 and 3.4.1; any other value, `all` included, runs as `once`.
 
 For a body that just processes items the normal way, the two are equivalent — n8n nodes iterate per-item either way. **The split only matters when the body assumes it sees exactly one item**: a per-run aggregation, "this is THE customer to act on" logic, or a final write that should fire once per input. With `all`, that body gets all N items at once and the assumption breaks (you aggregate everyone into one result instead of one-per-input). With `each`, each invocation gets one item and the assumption holds.
 
@@ -187,7 +189,7 @@ For tool naming, descriptions, and the binary-input workaround, see **n8n-agents
 | Sub-workflow named/described as pure that quietly writes state | Callers can't reason about retry/idempotency; the side effect ambushes them | Make the side effect part of the contract, or move it out |
 | Sub-workflow with no `description` | Won't be found in future searches; nobody knows what it does | Set `description` with input/output shape + keywords |
 | Name like `Helper 3` / no prefix | Doesn't say what it does, matches no prefix search | Verb-first prefix (`Subworkflow:`, `<Domain>:`, `Tool:`) |
-| `mode: all` on a body that assumes one item | Aggregates all inputs into one result instead of one-per-input | `mode: each` (and skip the internal Loop Over Items) |
+| `mode: once` on a body that assumes one item | Aggregates all inputs into one result instead of one-per-input | `mode: each` (and skip the internal Loop Over Items) |
 | Renaming a live input field without migrating callers | Callers send the old name → body sees `undefined`, no error anywhere | Migrate every caller in the same change; verify with `validate_workflow` |
 | 30-node workflow with no extraction | Hard to read, test, and replace | Extract logical sections into sub-workflows |
 
@@ -209,7 +211,7 @@ What the MCP **can** do: build the sub-workflow and its callers (`n8n_update_par
 
 | File | Read when |
 |---|---|
-| **SUBWORKFLOW_PATTERNS.md** | `mode: all` vs `each` in depth, splitting by input shape (the N+1 worked example), fire-and-forget parallelization with Data Table polling |
+| **SUBWORKFLOW_PATTERNS.md** | `mode: once` vs `each` in depth, splitting by input shape (the N+1 worked example), fire-and-forget parallelization with Data Table polling |
 | **NAMING_AND_DISCOVERY.md** | Naming a new sub-workflow, the verb-first prefix convention, searching for existing ones, writing a discoverable description |
 
 ---

@@ -128,8 +128,9 @@ Authoring goes through the `setNodeGroups` op of `n8n_update_partial_workflow`
 - Unmanaged edits are safe. Removing a grouped node prunes it from its group, and
   a group n8n can no longer accept is silently ungrouped; adjustments surface in
   `details.warnings`, so read them after edits to grouped workflows.
-- `layout_check.py` only reads sticky nodes. It cannot see groups, so group
-  membership is verified by reading back the workflow JSON, not by the checker.
+- `layout_check.py` checks sticky geometry only. For groups it knows one thing:
+  a workflow with a `nodeGroups` entry is not a bare canvas. Verify group
+  membership by reading back the workflow JSON.
 
 ## The workflow
 

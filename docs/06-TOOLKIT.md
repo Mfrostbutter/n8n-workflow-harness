@@ -109,6 +109,23 @@ It says so itself: passing means the JSON is well-formed, not that the workflow
 is correct. Use `validate_workflow` via MCP for semantic checks, and an
 execution for the truth.
 
+## `node-policy` — native nodes first
+
+```bash
+./scripts/node-policy.sh workflows/dev/order-intake.json
+./scripts/node-policy.sh workflows/dev --json
+```
+
+Offline. Errors: a node type n8n does not ship with no exception, an HTTP
+Request or HTTP Request Tool calling a host a native node covers, a Code node
+or Custom Code Tool making an HTTP call, an exception without a reason or an
+approver. Warning: an exception for a node the workflow no longer has.
+Exceptions live in the workflow JSON under `nodePolicy.exceptions`; a package
+cleared once for the whole repo goes in `deploy/node-policy.json`
+(`N8N_NODE_POLICY` points elsewhere). `deploy.sh` runs it as a gate. Ends with
+`RESULT: ok` or `RESULT: n finding(s)`; exit 1 on an error. The rules and the
+record: `n8n-native-nodes-first`.
+
 ## `lint-workflow` — promotion readiness
 
 ```bash
@@ -248,7 +265,7 @@ staging or prod. [11-EDITORS.md](11-EDITORS.md) has the wiring per tool;
 
 Preflight over the whole clone: Node version, git, `.mcp.json` shape (including
 that `n8n-docs` carries no credentials), the n8n-mcp pin against what is
-actually installed, the node database, a real MCP handshake, all twenty-six
+actually installed, the node database, a real MCP handshake, all twenty-eight
 skills and their `SKILL.md` files, the generated agent configs, the hooks
 executing cleanly, every toolkit script
 parsing, and whether `.env` is exported or accidentally tracked.

@@ -1,6 +1,6 @@
 # n8n workflow harness
 
-A coding-agent harness for building and promoting n8n workflows: twenty-six
+A coding-agent harness for building and promoting n8n workflows: twenty-eight
 n8n skills, **[n8n-mcp](https://github.com/czlonkowski/n8n-mcp)** pinned as a
 real dependency next to n8n's own instance MCP server, the official `@n8n/cli`
 for promotions, a deterministic toolkit, and the discipline that keeps a
@@ -45,7 +45,7 @@ This harness closes that gap three ways:
    and the instance's own MCP server owns the build loop, version history and
    publish. The harness pins the package and verifies both rather than hoping
    npm resolves it.
-2. **Skills that fire before the mistake.** Twenty-six skills carry the rules for
+2. **Skills that fire before the mistake.** Twenty-eight skills carry the rules for
    expressions, node configuration, Code nodes, AI agents, error handling, and
    the field-discovered traps that look like success.
 3. **Verification that does not trust the model.** A Node-only toolkit that
@@ -70,7 +70,7 @@ package.json                pins n8n-mcp, @n8n/cli, @n8n/workflow-sdk; package-l
 .env.example                instance URL, API key, MCP access token template
 .gitattributes              git diff on workflows/ shows behavior, not canvas moves
 .github/workflows/          CI: validate and lint on push, drift on a schedule (.gitlab-ci.yml too)
-.agents/skills/             26 skills, read by Codex, Cursor, Copilot, Devin, Junie
+.agents/skills/             28 skills, read by Codex, Cursor, Copilot, Devin, Junie
 .claude/
   settings.json             permissions, hooks, the guard
   skills/                   links into .agents/skills/                    generated
@@ -79,6 +79,7 @@ package.json                pins n8n-mcp, @n8n/cli, @n8n/workflow-sdk; package-l
 scripts/                    the deterministic toolkit (Node built-ins only)
   guard-pre-tool.mjs        deny deletes, ask before prod writes; one script for every tool
   lint-workflow.mjs         promotion lint and the credentials/variables manifest
+  node-policy.mjs           native nodes first: community nodes, HTTP to a covered host, HTTP from Code
   wf-diff.mjs               semantic diff of two workflow files
   wf-textconv.mjs           the git textconv
   node-inventory.mjs        node types and typeVersions in use
@@ -125,7 +126,7 @@ promote through the agreed path → verify again on the target
 
 ## Skills
 
-Twenty-six skills in `.agents/skills/`, discovered by Codex, Cursor, Copilot,
+Twenty-eight skills in `.agents/skills/`, discovered by Codex, Cursor, Copilot,
 Devin and Junie, and linked into `.claude/skills/` for Claude Code. `using-n8n-mcp-skills` is the router: it fires first and
 points at the specialist that owns the decision.
 
@@ -157,15 +158,17 @@ points at the specialist that owns the decision.
 | `n8n-gotchas` | Behaviors that report success and do nothing. Read before a first build |
 | `n8n-multi-instance` | Targeting the right instance, and recovering from a misroute |
 | `n8n-enterprise-delivery` | Environments, RBAC, external secrets, scaling, air-gap, promotion |
-| `n8n-promotion-pipeline` | n8n Promotions over `@n8n/cli`: providers, connections, reviewed-commit apply, exit codes |
+| `n8n-promotion-pipeline` | n8n Promotions over `@n8n/cli`: providers, environments and connections, the CLI pin per instance version, reviewed-commit apply, hotfixes |
 | `n8n-workflow-as-code` | `@n8n/workflow-sdk`: JSON to code and back, validate, Mermaid |
-| `n8n-upgrade-plan` | Node inventory, typeVersion gaps, the plan for an instance upgrade |
+| `n8n-upgrade-plan` | Node inventory, typeVersion gaps, the plan for an instance upgrade, 2.x to 3.x |
+| `n8n-version-testbed` | A throwaway n8n of an exact version, a labelled run on it, node types per version |
+| `n8n-native-nodes-first` | The node ladder, the exception record, `node-policy.sh` and the deploy gate |
 | `n8n-project-organization` | Projects, folders, tags and credential ownership: the placement in the JSON, `organize.sh`, credentials and data tables following a workflow |
 | `n8n-credential-mapping` | Which secret feeds which credential per environment: the committed secret map, `secret-map.sh` creating credentials from Infisical without a value reaching the terminal, the id ledger, rotation, verify |
 | `n8n-self-hosting` | Deploying n8n itself: Docker Compose, Caddy, queue mode |
 | `n8n-node-dev` | Custom node packaging, the every-worker rule, air-gapped install |
 
-Fifteen are vendored from the upstream `n8n-skills` pack; eleven are original to
+Fifteen are vendored from the upstream `n8n-skills` pack; thirteen are original to
 this harness. See [ATTRIBUTION.md](ATTRIBUTION.md) and
 [docs/04-SKILLS.md](docs/04-SKILLS.md).
 
@@ -249,6 +252,7 @@ truth when the model and reality disagree.
 | `./scripts/export-all.sh [env]` | Snapshot every workflow. The rollback point |
 | `./scripts/deploy.sh <file> [env]` | Validate and lint, then PUT one workflow by name over the public API, place it, read it back. Dev, and community edition instances that have no promotion path |
 | `./scripts/validate.sh <file>` | Offline structural checks on workflow JSON |
+| `./scripts/node-policy.sh <file or dir>` | Native nodes first: a community node without a recorded exception, an HTTP Request to a host a native node covers, an HTTP call from a Code node. A deploy gate |
 | `./scripts/lint-workflow.sh <file or dir>` | Promotion lint: environment literals, nameless credentials, `$env`, tags, error workflow. Prints the credentials and variables the target needs |
 | `./scripts/wf-diff.sh <a> <b>` | What changed between two workflow files, ignoring canvas moves. `git diff` shows the same view |
 | `./scripts/node-inventory.sh <dir>` | Node types and typeVersions in use, the input to an upgrade plan |
@@ -307,7 +311,7 @@ a user cannot edit, see `docs/managed-settings.example.json`.
 | Three MCP servers | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Toolkit | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Contract (`AGENTS.md`) auto-loaded | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 26 skills discovered | ✅ | ✅ | ✅ | ✅ | ✅ | read on demand |
+| 28 skills discovered | ✅ | ✅ | ✅ | ✅ | ✅ | read on demand |
 | Pre-tool guard | ask | ask | deny | deny | deny | ❌ |
 | Session-start injection | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -371,7 +375,7 @@ real work are MIT-licensed and both by **Romuald Członkowski**:
 - **[n8n-mcp](https://github.com/czlonkowski/n8n-mcp)**, the server behind every
   schema lookup and validation call in this repo
 - **[n8n-skills](https://github.com/czlonkowski/n8n-skills)**, fifteen of the
-  twenty-six skills
+  twenty-eight skills
 
 `@n8n/cli` and `@n8n/workflow-sdk` are n8n GmbH packages under the Sustainable
 Use License, pinned as dependencies and not redistributed here.

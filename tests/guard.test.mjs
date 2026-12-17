@@ -224,3 +224,12 @@ test('session-start hook answers Copilot with top-level additionalContext and Cl
   const empty = spawnSync(process.execPath, [HOOK], { input: '{}', encoding: 'utf8' });
   assert.ok(JSON.parse(empty.stdout).hookSpecificOutput.additionalContext);
 });
+
+test('a workflow write that carries a community node type asks; native types pass', () => {
+  const ask = run(claude('mcp__n8n__n8n_create_workflow', { name: 'x', nodes: [{ name: 'A', type: 'n8n-nodes-acme-erp.acmeErp' }] }));
+  assert.equal(ask.status, 0);
+  assert.match(ask.stdout, /"permissionDecision":"ask"/);
+  assert.match(ask.stdout, /n8n-native-nodes-first/);
+  const ok = run(claude('mcp__n8n__n8n_create_workflow', { name: 'x', nodes: [{ name: 'A', type: 'n8n-nodes-base.set' }, { name: 'B', type: '@n8n/n8n-nodes-langchain.agent' }] }));
+  assert.equal(ok.stdout, '');
+});

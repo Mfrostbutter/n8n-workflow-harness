@@ -1,31 +1,31 @@
 # Sub-workflow patterns
 
-Three n8n-specific patterns that don't fall out of the "should this be a sub-workflow?" decision tree: choosing `mode: all` vs `each`, splitting one capability into N+1 sub-workflows when its input contracts diverge, and using fire-and-forget to get real parallelism.
+Three n8n-specific patterns that don't fall out of the "should this be a sub-workflow?" decision tree: choosing `mode: once` vs `each`, splitting one capability into N+1 sub-workflows when its input contracts diverge, and using fire-and-forget to get real parallelism.
 
 ---
 
-## `mode: all` vs `each`
+## `mode: once` vs `each`
 
 The caller's Execute Workflow node has a `mode` that controls how items reach the sub-workflow.
 
 | `mode` | Sub-workflow runs | Items per run |
 |---|---|---|
-| `all` (default) | once | all N items, flowing through nodes per-item as usual |
+| `once` (default, "Run once with all items") | once | all N items, flowing through nodes per-item as usual |
 | `each` | N times | exactly one item per run |
 
 For a body that just processes items the ordinary way — map, filter, transform — the two are equivalent, because n8n nodes iterate per-item regardless of how many items arrived.
 
 The split matters in exactly one situation: **the body assumes it sees exactly one item.** Three telltales:
 
-- **Per-run aggregation.** A node like "sum these line items" or "build one report from these rows" produces a single output from whatever items it sees. Under `mode: all` it sees all N inputs and produces *one* aggregate across everyone. Under `mode: each` it runs N times and produces one aggregate *per input* — which is almost always what a per-customer / per-order body means.
+- **Per-run aggregation.** A node like "sum these line items" or "build one report from these rows" produces a single output from whatever items it sees. Under `mode: once` it sees all N inputs and produces *one* aggregate across everyone. Under `mode: each` it runs N times and produces one aggregate *per input* — which is almost always what a per-customer / per-order body means.
 - **"This is THE thing to act on" logic.** A body written around a single entity (`$json.customer_id`, "send this one email") silently operates on only the first item, or mis-aggregates, when handed N at once.
-- **A final write that should fire once per input.** An insert/update meant to run once per record fires once total under `all`.
+- **A final write that should fire once per input.** An insert/update meant to run once per record fires once total under `once`.
 
 ### Worked contrast
 
 A sub-workflow `Customer: build monthly summary` whose body groups orders and emits one summary row.
 
-- **Called with `mode: all`** on 50 customers' orders → the grouping node sees all orders at once and emits *one* summary blending all 50 customers. Wrong.
+- **Called with `mode: once`** on 50 customers' orders → the grouping node sees all orders at once and emits *one* summary blending all 50 customers. Wrong.
 - **Called with `mode: each`** → 50 runs, each handed one customer's orders, each emitting that customer's summary. Right.
 
 ### Prefer `each` over an internal Loop Over Items

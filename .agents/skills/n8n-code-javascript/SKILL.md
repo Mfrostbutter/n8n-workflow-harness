@@ -31,9 +31,9 @@ return processed;
 
 1. **Choose "Run Once for All Items" mode** (recommended for most use cases)
 2. **Access data**: `$input.all()`, `$input.first()`, or `$input.item`
-3. **Return `[{json: {...}}]`** — the canonical, mode-portable form. In *Run Once for All Items* mode n8n also auto-wraps a bare `return {…}` object, so that runs too; what genuinely fails is returning a primitive (string/number) or `null`.
+3. **Return `[{json: {...}}]`** — the canonical, mode-portable form. In *Run Once for All Items* mode n8n also auto-wraps a bare `return {…}` object, so that runs too; what genuinely fails is returning a primitive (string/number) or `undefined`. A `return null` gives zero items.
 4. **CRITICAL**: Webhook data is under `$json.body` (not `$json` directly)
-5. **Built-ins available**: `this.helpers.httpRequest()` (no auth — the bare `$helpers` global is **undefined** in the task-runner sandbox, so `$helpers.httpRequest()` throws `ReferenceError: $helpers is not defined`), DateTime (Luxon), $jmespath(). **Not available**: `this.helpers.httpRequestWithAuthentication` (deny-listed), $env (when N8N_BLOCK_ENV_ACCESS_IN_NODE=true), require() (unless allowlisted). For anything beyond a trivial unauthenticated GET (auth, pagination, retries), prefer the **HTTP Request node** and keep Code nodes for pure logic.
+5. **Built-ins available**: `this.helpers.httpRequest()` (no auth — the bare `$helpers` global is **undefined** in the task-runner sandbox, so `$helpers.httpRequest()` throws `ReferenceError: $helpers is not defined`), DateTime (Luxon), $jmespath(). **Not available**: `this.helpers.httpRequestWithAuthentication` (deny-listed), $env (blocked unless the instance sets N8N_BLOCK_ENV_ACCESS_IN_NODE=false), require() (unless allowlisted). For anything beyond a trivial unauthenticated GET (auth, pagination, retries), prefer the **HTTP Request node** and keep Code nodes for pure logic.
 6. **Instance-allowlisted libraries**: Self-hosted instances can allowlist modules via `N8N_RUNNERS_ALLOWED_BUILT_IN_MODULES` and `N8N_RUNNERS_ALLOWED_EXTERNAL_MODULES` (legacy: `NODE_FUNCTION_ALLOW_BUILTIN` / `NODE_FUNCTION_ALLOW_EXTERNAL`). If the user says their instance allows specific modules (e.g. `axios`, `lodash`, `crypto`), use them via `require()` — don't refuse. If unsure, ask or default to built-ins only.
 7. **Wrong skill?** If you're writing code for a **Custom Code Tool** attached to an AI Agent (`@n8n/n8n-nodes-langchain.toolCode`), stop — that node has a different contract (input via `query`, must return a string, no `$input`/`$helpers`). Use the **n8n-code-tool** skill.
 
@@ -130,7 +130,7 @@ Four ways to pull data from upstream nodes. Note `$node["Name"]` and `$('Name')`
 ```javascript
 const allItems = $input.all();          // 1. All items — batch ops, aggregation (most common)
 const data = $input.first().json;       // 2. First item — single objects, API responses
-const item = $input.item;               // 3. Current item — "Each Item" mode ONLY (undefined otherwise)
+const item = $input.item;               // 3. Current item: "Each Item" mode (in All Items mode it is the first item)
 const other = $node["Webhook"].json;    // 4. Named node — combine data across nodes
 ```
 
@@ -168,7 +168,7 @@ const name = webhookData.name;
 
 **Canonical form**: `[{json: {...}}]` — an array of objects each with a `json` property. It is unambiguous and works identically in both execution modes, so make it your default.
 
-In *Run Once for All Items* mode n8n auto-normalizes looser shapes on the way out: a single bare object, or an array of bare objects, gets wrapped under `json` for you. So `return {foo: 1}` runs. What has nothing to wrap — and therefore genuinely fails at runtime with "Code doesn't return items properly" — is a primitive (string/number/boolean) or `null`/`undefined`. (n8n-mcp ≥ 2.63.0 no longer flags a bare-object return as an error; it reflects this auto-wrap behavior.)
+In *Run Once for All Items* mode n8n auto-normalizes looser shapes on the way out: a single bare object, or an array of bare objects, gets wrapped under `json` for you. So `return {foo: 1}` runs. What has nothing to wrap — and therefore genuinely fails at runtime with "Code doesn't return items properly" — is a primitive (string/number/boolean) or `undefined`; `return null` does not fail: the node succeeds with zero items and nothing downstream runs (n8n 2.44.2 and 3.4.1). (n8n-mcp ≥ 2.63.0 no longer flags a bare-object return as an error; it reflects this auto-wrap behavior.)
 
 ### Correct Return Formats
 
@@ -230,11 +230,14 @@ return $input.all();
 // ❌ FAILS: primitive — n8n errors "Code doesn't return items properly"
 return "processed";
 
-// ❌ FAILS: null / undefined — nothing to pass to the next node
+// ❌ FAILS: undefined (or a bare `return;`): "Code doesn't return items properly"
+return undefined;
+
+// ⚠️ Does not fail: null gives zero items, nothing downstream runs
 return null;
 ```
 
-**Why it matters**: The canonical `[{json: {...}}]` is unambiguous and behaves the same in both modes. n8n auto-normalizes bare objects and arrays-of-objects in All Items mode, but a primitive or `null` return has nothing to wrap and stops execution.
+**Why it matters**: The canonical `[{json: {...}}]` is unambiguous and behaves the same in both modes. n8n auto-normalizes bare objects and arrays-of-objects in All Items mode, but a primitive or `undefined` return has nothing to wrap and stops execution, and `null` ends the branch with zero items.
 
 **See**: [ERROR_PATTERNS.md](ERROR_PATTERNS.md) #3 for detailed error solutions
 
@@ -262,7 +265,7 @@ The recurring Code node failures, in rough frequency order:
 
 1. **Empty code / missing return** — always end with `return [...]`, and make sure *every* branch returns.
 2. **Expression syntax as code** — don't write `{{ }}` where JavaScript belongs (`return {{ $json.x }}` is a syntax error). Use `` `${$json.field}` `` or `$input.first().json.field`. `{{ }}` *inside a string literal* is fine — it's just literal text n8n won't evaluate.
-3. **Return shape** — prefer `return [{json:{...}}]`. A bare `return {…}` auto-wraps in All Items mode, but returning a primitive (string/number) or `null` is what actually fails.
+3. **Return shape** — prefer `return [{json:{...}}]`. A bare `return {…}` auto-wraps in All Items mode, but returning a primitive (string/number) or `undefined` is what actually fails; `null` gives zero items.
 4. **Missing null checks** — use optional chaining: `item.json?.user?.email || 'fallback'`.
 5. **Webhook body nesting** — `$json.email` is undefined; use `$json.body.email`.
 6. **Auth helpers blocked** (`httpRequestWithAuthentication`) and `$env` blocked — route secrets through credentials/HTTP Request node, not the Code node sandbox.
@@ -288,7 +291,9 @@ const adults = $jmespath($input.first().json, 'users[?age >= `18`]');
 // $getWorkflowStaticData() — data that persists across executions
 ```
 
-**Sandbox (since n8n v2.0, JsTaskRunnerSandbox):** the accessor is `this.helpers.httpRequest()` — the bare `$helpers` global is **undefined** here (`$helpers.httpRequest()` throws `ReferenceError`). Inside a nested async function where `this` is lost, call it as `await fn.call(this, ...)`. `this.helpers.httpRequestWithAuthentication` and `this.helpers.requestWithAuthenticationPaginated` are deny-listed (→ `UnsupportedFunctionError`); for authenticated calls use an **HTTP Request node** with the credential (preferred), a sub-workflow, or a manual `Authorization: Bearer ${token}` header on `this.helpers.httpRequest()` only when the token already flows through the workflow as data. `$env` is blocked when `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`; `require()` works only for allowlisted modules. `Buffer`, `URL`, and standard JS globals (Math, JSON, Object, Array) always work.
+**Sandbox (since n8n v2.0, JsTaskRunnerSandbox):** the accessor is `this.helpers.httpRequest()` — the bare `$helpers` global is **undefined** here (`$helpers.httpRequest()` throws `ReferenceError`). Inside a nested async function where `this` is lost, call it as `await fn.call(this, ...)`. `this.helpers.httpRequestWithAuthentication` and `this.helpers.requestWithAuthenticationPaginated` are deny-listed (→ `UnsupportedFunctionError`); for authenticated calls use an **HTTP Request node** with the credential (preferred), a sub-workflow, or a manual `Authorization: Bearer ${token}` header on `this.helpers.httpRequest()` only when the token already flows through the workflow as data. `$env` is blocked by default ("access to env vars denied" on 2.44.2 and 3.4.1) unless the instance sets `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`; `require()` works only for allowlisted modules. `Buffer`, `URL`, and standard JS globals (Math, JSON, Object, Array) always work.
+
+**Task timeout:** a Code node task is stopped after `N8N_RUNNERS_TASK_TIMEOUT` seconds. The default is 60 on n8n 3 and 300 before it (read from the 3.4.1 and 2.44.2 images). Work that can run longer than a minute needs the variable raised, on n8n and on every external runner, or the work split.
 
 **See**: [BUILTIN_FUNCTIONS.md](BUILTIN_FUNCTIONS.md) for the complete reference — full httpRequest options, all DateTime/Luxon operations, JMESPath patterns, static-data use cases, and the sandbox-restriction details.
 
@@ -313,7 +318,7 @@ Hard-won lessons from real deployments — summarized here, with code in [DATA_A
 - **SplitInBatches outputs are counterintuitive**: `main[0]` = **done** (fires once, after all batches), `main[1]` = **each batch** (the loop body). Add a **Limit 1** node after the done output as a safety.
 - **Iteration count is the cost**: each loop iteration re-runs the whole body through the engine (~0.8 ms overhead each). `batchSize: 1` is the loop equivalent of *Each Item* — use the largest batch your real constraint (rate limit, page size, memory) allows, or don't loop at all.
 - **Cross-iteration accumulation (CRITICAL)**: after the loop, `$('Node Inside Loop').all()` returns ONLY the last iteration's items. Accumulate via `$getWorkflowStaticData('global')` (reset before, push inside, read after).
-- **pairedItem**: when emitting items that don't map 1:1 to input, set `pairedItem: { item: i }` or downstream Set nodes fail with `paired_item_no_info`.
+- **pairedItem**: when emitting items that don't map 1:1 to input, set `pairedItem: { item: i }` or downstream nodes that read `$('Node').item` fail with "Paired item data for item from node '...' is unavailable" (2.44.2 and 3.4.1).
 - **Node reference syntax**: `$('Node').first().json` or `$('Node').all()` — never `.json` directly on the reference.
 - **Float precision**: compare currency at the cent level — `Math.round(a*100) !== Math.round(b*100)` — to avoid false positives from float noise.
 
@@ -377,7 +382,7 @@ Consider other nodes when:
 Before deploying Code nodes, verify:
 
 - [ ] **Code is not empty** - Must have meaningful logic
-- [ ] **Return statement exists** - Returns items, not a primitive/`null`
+- [ ] **Return statement exists** - Returns items, not a primitive/`undefined`/`null`
 - [ ] **Canonical return format** - Each item: `{json: {...}}` (bare objects auto-wrap, but be explicit)
 - [ ] **Data access correct** - Using `$input.all()`, `$input.first()`, or `$input.item`
 - [ ] **No `{{ }}` written as code** - Use JavaScript template literals: `` `${value}` ``

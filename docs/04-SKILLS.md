@@ -1,6 +1,6 @@
 # Skills
 
-Twenty-six skills live in `.agents/skills/`, the directory Codex, Cursor,
+Twenty-eight skills live in `.agents/skills/`, the directory Codex, Cursor,
 Copilot, Devin and Junie read natively. `npm run gen:agents` links them into
 `.agents/skills/` for Claude Code. Nothing to install.
 
@@ -29,6 +29,7 @@ explains it.
 | Do anything n8n and you are not sure where to start | `using-n8n-mcp-skills` |
 | Call any n8n-mcp tool | `n8n-mcp-tools-expert` |
 | Choose a workflow's shape | `n8n-workflow-patterns` |
+| Choose a node: the native one, HTTP Request, Code, or a community node with an exception | `n8n-native-nodes-first` |
 | Set node parameters | `n8n-node-configuration` |
 | Write a `{{ }}` expression or map data between nodes | `n8n-expression-syntax` |
 | Read a validation error | `n8n-validation-expert` |
@@ -45,9 +46,10 @@ explains it.
 | Work out why something "succeeded" and did nothing | `n8n-gotchas` |
 | Target the right instance among several | `n8n-multi-instance` |
 | Plan environments, RBAC, secrets, scaling, air-gap | `n8n-enterprise-delivery` |
-| `n8n-promotion-pipeline` | n8n Promotions over `@n8n/cli`: providers, connections, reviewed-commit apply, exit codes |
-| `n8n-workflow-as-code` | `@n8n/workflow-sdk`: JSON to code and back, validate, Mermaid |
-| `n8n-upgrade-plan` | Node inventory, typeVersion gaps, the plan for an instance upgrade |
+| Promote dev to staging or prod, set up a promotion environment, apply a reviewed commit | `n8n-promotion-pipeline` |
+| Turn workflow JSON into SDK code, validate offline, draw Mermaid | `n8n-workflow-as-code` |
+| Plan an n8n version upgrade, including 2.x to 3.x | `n8n-upgrade-plan` |
+| Check a workflow runs on an exact n8n version before the customer does | `n8n-version-testbed` |
 | Put a workflow in a project and folder, move a credential, audit who owns what | `n8n-project-organization` |
 | Create a credential from the secret manager, say which secret feeds it, rotate it | `n8n-credential-mapping` |
 | Stand up or harden n8n itself | `n8n-self-hosting` |
@@ -65,29 +67,30 @@ Two are easy to confuse:
 
 ## Where they come from
 
-**Fifteen vendored**, unmodified, from the upstream `n8n-skills` pack (MIT,
+**Fifteen vendored**, ten with local corrections listed in `ATTRIBUTION.md`, from the upstream `n8n-skills` pack (MIT,
 Romuald Członkowski): `using-n8n-mcp-skills`, `n8n-mcp-tools-expert`,
 `n8n-workflow-patterns`, `n8n-node-configuration`, `n8n-expression-syntax`,
 `n8n-validation-expert`, `n8n-code-javascript`, `n8n-code-python`,
 `n8n-code-tool`, `n8n-agents`, `n8n-binary-and-data`, `n8n-error-handling`,
 `n8n-multi-instance`, `n8n-self-hosting`, `n8n-subworkflows`.
 
-**Eleven original** to this harness, written from enterprise delivery work:
+**Thirteen original** to this harness, written from enterprise delivery work:
 `n8n-instance-ops`, `n8n-enterprise-delivery`, `n8n-node-dev`, `n8n-gotchas`,
 `n8n-canvas-docs` (adapted), `n8n-promotion-pipeline`, `n8n-workflow-as-code`,
 `n8n-upgrade-plan`, `n8n-project-organization`, `n8n-credential-mapping`,
-`n8n-workflow-map`.
+`n8n-workflow-map`, `n8n-native-nodes-first`, `n8n-version-testbed`.
 
 Full credit: [../ATTRIBUTION.md](../ATTRIBUTION.md).
 
 ## Editing skills
 
-**Do not hand-edit a vendored skill.** `./scripts/refresh-skills.sh` replaces
-all fifteen wholesale, so your edit disappears at the next refresh with no
-warning. A change worth keeping goes into one of the eleven originals, or upstream
-as a pull request.
+**A refresh replaces the vendored skills wholesale.** `./scripts/refresh-skills.sh`
+drops local edits, the ten corrections in `ATTRIBUTION.md` included. Diff each
+corrected directory against the new upstream copy and re-apply what upstream
+has not fixed. A new change worth keeping goes into one of the originals, or
+upstream as a pull request.
 
-The eleven originals are yours to edit. Keep the frontmatter `description`
+The originals are yours to edit. Keep the frontmatter `description`
 specific: it is the entire basis for description-based activation, so a vague
 description means the skill does not fire when it should.
 

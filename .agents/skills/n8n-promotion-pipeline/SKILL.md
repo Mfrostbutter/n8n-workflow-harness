@@ -2,14 +2,16 @@
 name: n8n-promotion-pipeline
 description: >-
   Move n8n workflows between environments the supported way: the official
-  @n8n/cli promotion environments (provider, one environment per direction,
-  connect, promote, list-changes, reviewed-commit apply), .n8np package export and import with
+  @n8n/cli promotions (provider; one environment per direction from n8n 2.48
+  with CLI 0.25 and later, one connection on n8n 2.44 and earlier; connect or
+  clone, promote, list-changes, reviewed-commit apply), .n8np package export and import with
   conflict and binding policies, source-control pull, and the gates that run
   before any of them. Use when the task is to promote dev to staging or prod,
-  set up a promotion environment or Git provider, review what differs between a
+  set up a promotion environment, a promotion connection or a Git provider, review what differs between a
   project and its branch, apply a reviewed commit, export or import a package,
   wire credential or data-table bindings across instances, build a CI promotion
-  job, or decide between native promotion, source-control environments, package
+  job, answer a request to hotfix, skip staging or push straight to prod, or
+  decide between native promotion, source-control environments, package
   files and the harness deploy script. Not for building a workflow (authoring
   skills) or editing a live one in place (n8n-instance-ops).
 ---
@@ -65,6 +67,23 @@ that works into the engagement `CLAUDE.md`, and move it with every n8n
 upgrade. For a pre-0.25 CLI the promotion topic is `promotion-connection` and
 the flags are the old names (`@n8n/cli@0.24.0 --help`).
 
+**One CLI does not drive every instance.** The promotion API changed between
+n8n 2.44 and 2.48, and the CLI changed with it. Run 2026-11-29 on unlicensed
+2.44.2 and 3.4.1 testbeds, next to the 2.48.6 run above:
+
+| | n8n 2.44.2 | n8n 2.48.6 and 3.4.1 |
+|---|---|---|
+| Promotion API | `/promotions/connections` (licence error names `feat:gitConnections`); `/promotions/environments` is 404 | `/promotions/environments` (3.4.1 licence error names `feat:promotions`); `/promotions/connections` is 404 on 3.4.1 |
+| Promotion commands | `promotion-connection` (CLI 0.20.0 to 0.24.0) | `promotion-environment` (CLI 0.27.0) |
+| `package import` | 0.24.0 works; 0.27.0 is rejected ("must have required property 'workflowConflictPolicy'") | 0.27.0 works on 3.4.1; 0.24.0 is rejected ("must have required property 'conflictPolicy'") |
+| Pin | `@n8n/cli@0.24.0` | `@n8n/cli@0.27.0` |
+
+Check with `n8n-cli promotion-environment list` and `promotion-connection
+list` against the instance and keep the CLI whose command is not a 404. With
+dev and prod on different lines, each instance gets its own pin. A promote
+from a 2.44 instance applied on a 3.x instance was not run; plan the pipeline
+with both ends on one line.
+
 The question this skill answers: a workflow works on dev. How does it reach
 production so that a reviewer saw it, the target has what it needs, and
 nothing arrives by hand?
@@ -73,7 +92,7 @@ nothing arrives by hand?
 
 | Mechanism | What it is | Use when |
 |---|---|---|
-| **Promotion environments** (`n8n-cli promotion-*`) | Instance-to-instance through a Git repo. Source instance `promote`s (export, commit, push); target instance `apply`s (reset to branch tip, import). Reviewed-commit apply pins the exact SHA a human reviewed. | Licensed customer with two or more instances and a Git host. The default for an enterprise engagement. |
+| **Promotions** (`n8n-cli promotion-*`; environments from n8n 2.48, connections on 2.44 and earlier) | Instance-to-instance through a Git repo. Source instance `promote`s (export, commit, push); target instance `apply`s (reset to branch tip, import). Reviewed-commit apply pins the exact SHA a human reviewed. | Licensed customer with two or more instances and a Git host. The default for an enterprise engagement. |
 | **Source control environments** (Settings > Environments; `n8n-cli source-control pull`) | Each instance bound to a branch. Push from dev, PR between branches, pull on prod. The older feature; still the one with the in-product UI. | Customer already runs it, or wants the editor-side push button. One direction per instance. |
 | **Packages** (`n8n-cli package export|import`, `.n8np`, beta) | A file carrying selected workflows, folders or projects plus stubs, with explicit conflict and binding policies on import. | Air-gapped targets, one-off migrations, moving a demo into a customer tenant, seeding a tenant from a template set. |
 | **Harness deploy** (`./scripts/deploy.sh <file> [env] [--confirm]`, public API) | `validate` and `lint-workflow --require-tags --require-placement` first, then create or update by id or name, placement (transfer, folder, tags), read-back compared with the file. Never activates. | Dev, and community edition instances where none of the above exists. Never the production path on a licensed customer. |
@@ -93,6 +112,29 @@ its own `N8N_API_URL_PROD` pair; placement is tags only, with
 Credentials and variables are recreated on the target by name from the
 `lint-workflow` manifest. `package export` and `import` do work on community
 edition for a one-off move; `promotion-*` and `source-control` do not.
+## A hotfix takes the same path
+
+"Push it straight to prod", "skip staging" and "the customer is waiting" do
+not change the mechanism, and the request is not the go-ahead for the prod
+write. An urgent fix runs every step of the agreed path, back to back. It
+does not go around one. Answer in this order, before any command:
+
+1. **State the path and the position.** Name the promotion path the customer
+   agreed (Promotion path in the engagement `CLAUDE.md`), step by step, and
+   the step the fix is at: "verified on dev, not on staging, not on prod". If
+   no path is recorded, stop and ask. Do not pick one.
+2. **A skipped step is the customer's decision.** Staging and the review stay
+   in unless the person who owns the path waives the step in the change
+   ticket. The requester's urgency is not that waiver. Say what the step
+   costs instead: a staging apply and one run take minutes.
+3. **Rollback point.** `./scripts/export-all.sh prod` and a commit, taken
+   while `drift-check.sh prod` is clean, or the commit of the snapshot that
+   already exists.
+4. **Ask before each non-dev write.** The staging apply and the prod apply
+   each get their own stop: show the target, the commit SHA, the workflows the
+   apply overwrites and the rollback snapshot, then wait for an explicit yes.
+   Until that yes nothing writes to the instance: no `apply`, no
+   `deploy.sh <env>`, no API `PUT`. A yes for staging is not a yes for prod.
 
 ## What travels and what never does
 
@@ -133,17 +175,22 @@ Run in this order on the source side. All offline, all in `scripts/`.
 
 The CI templates in the engagement scaffold run 2 to 4 on every push.
 
-## Promotion environments, end to end
+## Promotion environments, end to end (n8n 2.48 and later, CLI 0.27.0)
 
 Prerequisites: licensed instance with the promotions module; an API key whose
 scopes include `promotions:*` (plus `variable:list` for promote when
 workflows reference variables); a Git repository the customer owns; the CLI
 pinned in the engagement (`npm i --save-exact @n8n/cli@0.27.0`) or run as
 `npx @n8n/cli@0.27.0`. Configure with `N8N_URL` and `N8N_API_KEY` from the
-engagement `.env`, never flags on the command line.
+engagement `.env`, never flags on the command line. Every JSON body goes
+through `--stdin` or `--file`, never a flag.
+
+An environment is one direction on one instance. The source instance gets a
+provider and a promote environment; the target gets a provider and an apply
+environment.
 
 ```bash
-# 1. Provider: who may talk to the Git host. SSH returns a deploy key to add.
+# 1. Provider, on each instance. SSH returns a deploy key to add to the repo.
 echo '{"name":"Customer GitLab","type":"git","auth":{"authType":"ssh-key","keyType":"ed25519"}}' \
   | n8n-cli promotion-provider create --stdin --json > provider.json
 jq -r '.id' provider.json             # providerId for step 2
@@ -207,6 +254,25 @@ A provider of `"type": "gitlab"` (base URL in `config`, access token as
 list-repositories <id>` gives `remoteUrl` and `fullPath`, `list-branches <id>
 <fullPath>` marks the default branch. Read both from there instead of typing
 them.
+### On n8n 2.44 and earlier (CLI 0.24.0)
+
+Same flow, older model: one connection holds both directions.
+
+| n8n 2.48 and later, CLI 0.27.0 | n8n 2.44 and earlier, CLI 0.24.0 |
+|---|---|
+| `promotion-environment create`, one per direction, with `remote`, `direction`, `settings` | `promotion-connection create`, one connection, with `target` and `configs.promote.settings` / `configs.apply.settings` |
+| `promotion-environment connect <envId>` | `promotion-connection clone <id> promote` or `apply` |
+| `promotion-environment update <envId>` (settings replace the whole object) | `promotion-connection set-config <id> <direction>` |
+| `promotion-environment disconnect <envId>` | `promotion-connection disconnect <id> <direction>` |
+| `apply --expectedEnvironmentId` | `apply --expectedConfigId` (the id from `get <id> --jq '.configs.apply.id'`) |
+| API key scopes `promotions:*` | `gitConnection:*` |
+| A blocked apply lists what is missing under `check` | under `preflight` |
+| A project has one environment per direction; a direction without one uses the instance environment | A project links to one connection |
+| `list-missing-projects`, `create-missing-projects`; `promotion-provider list-repositories`, `list-branches` and provider type `gitlab` | not present |
+
+`list-changes`, `promote`, `promote-selection`, `apply`, `apply-continue`,
+`apply-selection`, `add-project` and the exit codes carry the same names on
+both.
 
 ### Exit codes that matter
 
@@ -214,12 +280,12 @@ them.
 |---|---|---|
 | 0 | Applied | Verify with a real execution on the target, then record it |
 | 3 | `source-changed`: the branch moved since the reviewed SHA | Review again. Nothing was imported |
-| 4 | `blocked`: preflight found missing bindings, access or conflicts | Fix what `--json` lists under `preflight`, then run the printed `apply-continue` with the same three `--expected-*` values. Nothing was imported |
+| 4 | `blocked`: missing bindings, access or conflicts, or a destructive data table change or project deletion not confirmed | Fix what `--json` lists under `check` (`preflight` on CLI 0.24.0), then run `apply-continue` with the same three `--expected-*` values; `--confirmDestructiveChanges` only after reading what it would remove. Nothing was imported |
 
 Always pass all three `--expected-*` flags or none. The SHA must be the full
 SHA. Check `$?` or the `status` field before reading `counts`.
 
-### Behaviors to design around
+#### Behaviors to design around
 
 - `promote` exports **all team projects** on an instance-scoped environment.
   On a shared instance that puts every team's workflows in one repository.
@@ -261,8 +327,10 @@ SHA. Check `$?` or the `status` field before reading `counts`.
 - `--force` on promote overwrites a diverged remote branch. Not in CI.
 - `authType: token` means HTTP(S) username and password, not a Git host API
   token. `publicKey` is null for a token provider.
+- A `gitlab` provider is `authType: token` only: `password` is the GitLab
+  access token (`api` and `write_repository`), `config.baseUrl` is required.
 - `update` with `settings` replaces the whole settings object; send every
-  setting.
+  setting. Direction and scope cannot change.
 - A project can have one project-scoped environment per direction; a
   direction without one uses the instance environment.
 - `disconnect <id>` removes the local checkout and keeps the environment.
@@ -272,6 +340,7 @@ SHA. Check `$?` or the `status` field before reading `counts`.
 ## Packages
 
 ```bash
+# CLI 0.27.0 against n8n 3
 n8n-cli package export -p <projectId> -o release-2026-10-19.n8np \
   --versionPolicy published-strict \
   --credentialExportPolicy no-values \
@@ -287,17 +356,23 @@ n8n-cli package import --file release-2026-10-19.n8np -p <targetProjectId> \
   --bindings '{"credentials":{"<sourceId>":"<targetId>"}}'
 ```
 
+Run 2026-11-29: export and a plain import of one workflow worked with 0.27.0
+on 3.4.1 and with 0.24.0 on 2.44.2. On CLI 0.24.0 the export flags are the
+same and the import flags keep the older names: `--workflowConflictPolicy`,
+`--workflowPublishingPolicy`, `--workflowIdPolicy`. The full set of policy
+flags above was not run together.
+
 Policies worth stating in the handoff: `published-strict` refuses to export a
 workflow that has unpublished changes, so what ships is what runs;
 `must-preexist` for credentials and variables turns a missing value into a
 failed import instead of a workflow that starts and fails later;
-`overwriteDeletionPolicy archive` keeps the archive-not-delete rule.
-New workflows always take the package ids (`--idPolicy source` is the only
-value since 0.25.0), which is what makes sub-workflow references survive;
-matched workflows keep their target ids. `--credentialConflictPolicy`
-defaults to `keep-existing`: a matched credential on the target is never
-renamed or rewritten unless the handoff says `overwrite`. Packages also carry
-Agents (`--agentId` on export).
+`overwriteDeletionPolicy archive` keeps the archive-not-delete rule. From
+0.25.0 new workflows always take the package ids (`--idPolicy source` is the
+only value), which is what makes sub-workflow references survive; on 0.24.0
+pass `--workflowIdPolicy source`. Matched workflows keep their target ids.
+`--credentialConflictPolicy` defaults to `keep-existing`: a matched credential
+on the target is never renamed or rewritten unless the handoff says
+`overwrite`. From 0.27.0 packages also carry Agents (`--agentId` on export).
 
 ## Source-control environments
 
@@ -305,7 +380,7 @@ The older model: Settings > Environments binds an instance to a branch, push
 from the editor, `n8n-cli source-control pull` on the target (or the UI).
 Detail, including the no-conflict-detection rule and the one-direction-per-
 instance rule, is in `n8n-enterprise-delivery/SOURCE_CONTROL.md`. Prefer
-promotion environments for a new engagement; they carry reviewed-commit apply
+promotions for a new engagement; they carry reviewed-commit apply
 and per-project scope, which environments do not.
 
 ## CI shape
@@ -334,7 +409,7 @@ team change, and never reuse the dev key on prod.
 ## Handoff wording
 
 Under Promotion in the customer's `HANDOFF.md`: the mechanism chosen and why
-the other three were not; the environment names and ids per direction, scope, repo and branches; who
+the other three were not; the environment names, scope, repo and branches, and the CLI pin per instance; who
 reviews and where (PR, ticket); the exact apply command with the three
 `--expected-*` flags; what exit 3 and exit 4 mean and who acts; the
 environment-setup list (credentials, variables, data table rows) per target;
@@ -343,9 +418,9 @@ and the rollback (`export-all` snapshot plus `apply` of the previous SHA).
 ## Related
 
 - `CLI_REFERENCE.md` in this directory: the command and flag tables for
-  `@n8n/cli` 0.27.0.
+  `@n8n/cli` 0.27.0, with the 0.24.0 names where they differ.
 - `n8n-enterprise-delivery`: license tiers, RBAC, external secrets, the
   promotion checklist.
 - `n8n-workflow-as-code`: making the diff a reviewer sees readable.
-- `n8n-instance-ops`: the activation cache, which still applies after an
-  apply that republishes a workflow.
+- `n8n-instance-ops`: draft and published version; confirm
+  `versionId == activeVersionId` and a real run after an apply.

@@ -11,7 +11,7 @@ varies is how much of the guidance and enforcement layer each one picks up.
 | MCP servers (schemas, validation, instance, official) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Toolkit (`doctor`, `drift-check`, `lint-workflow`, …) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Contract auto-loaded | `CLAUDE.md` (`@AGENTS.md`) | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` | `AGENTS.md`, `.aiassistant/rules/` |
-| 25 skills discovered | `.claude/skills/` (links; copies on Windows) | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` | read on demand |
+| 28 skills discovered | `.claude/skills/` (links; copies on Windows) | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` | read on demand |
 | MCP config read | `.mcp.json` | `.codex/config.toml` | `.cursor/mcp.json` | `.mcp.json` | own settings | own settings |
 | Pre-tool guard (deny deletes, ask on prod) | ✅ ask | ✅ ask | ✅ deny | ✅ ask | ✅ deny | ❌ |
 | Session-start contract injection | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ |

@@ -116,6 +116,8 @@ Minimal is enough most of the time. The featureful version earns its keep on pro
 
 ## Assigning it (UI only — the MCP can't)
 
+**Publish the error workflow.** An error workflow that is not active never runs: on 2.44.2 and 3.4.1 the failing run logs `Workflow "<id>" is not active and cannot be executed` and nothing else happens. Activate it once it is built; an Error Trigger workflow activates like any other. The public API also accepts the assignment as `settings.errorWorkflow` on create or `PUT` (2.44.2 and 3.4.1).
+
 > The error workflow is assigned in the n8n **UI**: per workflow under **Workflow Settings → Error Workflow**, or as an instance-wide default. There is **no community-MCP tool** to set this assignment. `n8n_update_partial_workflow` exposes an `updateSettings` op, but the error-workflow setting is not reliably writable through it — confirm in the UI.
 
 So the agent's job is: **build the error workflow with the MCP, then hand the user the exact UI step** — "Open the failing workflow → Settings → Error Workflow → select '<name>'" — and remind them to do it for *every* unattended workflow (or set the instance default once). Building the workflow without assigning it does nothing; the trigger only fires for workflows that point at it.

@@ -24,7 +24,7 @@ The trigger declares typed inputs, the last node returns the output, and the cal
 ### Core Concepts
 1. **Search before you build** — `n8n_list_workflows` / `n8n_get_workflow` to find an existing sub-workflow before duplicating (the MCP can't filter by tags, so the name is the discovery surface)
 2. **Define Below, not passthrough** — typed trigger fields are what let agents (`$fromAI`) and structured callers pass values; passthrough only for binary or zero-input
-3. **`mode: all` vs `each`** — run once over all items, or N times over one each; prefer `each` over an internal Loop Over Items
+3. **`mode: once` vs `each`** — run once over all items, or N times over one each; prefer `each` over an internal Loop Over Items
 4. **`waitForSubWorkflow`** — block on the result vs fire-and-forget; `each` + `false` is the only true parallelization
 5. **Inputs/outputs are a contract** — typed fields in, a natural (not storage) shape out, documented in the description
 6. **Stateless vs deliberately stateful** — the repository pattern, and avoiding accidental state
@@ -32,7 +32,7 @@ The trigger declares typed inputs, the last node returns the output, and the cal
 
 ### Top traps this skill prevents
 1. Passthrough trigger when it should be Define Below → agent can't pass params, structured callers can't bind
-2. `mode: all` on a body that assumes one item → aggregates everyone instead of one-per-input
+2. `mode: once` on a body that assumes one item → aggregates everyone instead of one-per-input
 3. Building a duplicate because the existing one wasn't discoverable
 4. Returning a storage shape (stringified column) instead of the natural shape
 5. Renaming a live input field without migrating callers → silent `undefined`, no error anywhere
@@ -45,7 +45,7 @@ Activates when you:
 - Extract shared logic into a reusable sub-workflow
 - Build anything multi-step, repeatable, or over ~10 nodes
 - Configure an Execute Workflow Trigger's inputs ("Define Below", `workflowInputs`)
-- Decide between `mode: all` and `mode: each`, or set `waitForSubWorkflow`
+- Decide between `mode: once` and `mode: each`, or set `waitForSubWorkflow`
 - Want a workflow callable as an AI-agent tool
 - Need to name sub-workflows so they're found, not rebuilt
 
@@ -53,7 +53,7 @@ Activates when you:
 - "My agent can't pass parameters to a sub-workflow — the trigger is on passthrough. How do I fix that?"
 - "My per-customer sub-workflow runs once and aggregates everyone. Why?"
 - "How do I make reusable sub-workflows discoverable so they don't get rebuilt?"
-- "When should I use `mode: each` vs `all`?"
+- "When should I use `mode: each` vs `once`?"
 - "How do I expose a workflow as a tool my AI Agent can call?"
 
 ---
@@ -75,7 +75,7 @@ Main skill content — loaded when the skill activates.
 
 ### SUBWORKFLOW_PATTERNS.md
 The three n8n-specific patterns in depth.
-- `mode: all` vs `each` with a worked per-customer contrast
+- `mode: once` vs `each` with a worked per-customer contrast
 - Splitting by input shape — the reflexive mistake and the N+1 fix (binary vs ID worked example)
 - Fire-and-forget parallelization with a Data Table status poll
 
@@ -171,7 +171,7 @@ After using this skill, you should be able to:
 
 - [ ] Search the library before building, and name new sub-workflows so they're found
 - [ ] Declare typed Define-Below inputs (and know the two passthrough exceptions)
-- [ ] Pick `mode: each` vs `all` from whether the body assumes a single item
+- [ ] Pick `mode: each` vs `once` from whether the body assumes a single item
 - [ ] Set `waitForSubWorkflow` deliberately, and know `each` + `false` is the only true parallelization
 - [ ] Return a natural, consistent output shape via a final `Return` Set node
 - [ ] Build deliberately stateful sub-workflows without accidental state
